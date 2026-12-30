@@ -223,5 +223,14 @@
   "couldNotRenameBadge": "बैज का नाम नहीं बदला जा सका। कृपया फिर से कोशिश करें।",
   "badgeRenamedSuccessfully": "बैज का नाम सफलतापूर्वक बदल दिया गया!",
   "addFrame": "फ्रेम जोड़ें",
-  "frameHint": "इस फ्रेम के लिए टेक्स्ट लिखें"
+  "frameHint": "इस फ्रेम के लिए टेक्स्ट लिखें",
+  "noFileSelected": "कोई फ़ाइल नहीं चुनी गई",
+  "couldNotImportBadge": "यह फ़ाइल इंपोर्ट नहीं हो सकी। कृपया बैज फ़ाइल या GIF चुनें।",
+  "emojiImportedSuccessfully": "इमोजी इंपोर्ट हो गया",
+  "couldNotImportEmoji": "इस फ़ाइल को इमोजी के रूप में इंपोर्ट नहीं किया जा सका।",
+  "couldNotOpenLink": "लिंक नहीं खुल सका। कृपया फिर से कोशिश करें।",
+  "wchispNotFound": "wchisp नहीं मिला। इसे इंस्टॉल करें, जैसे 'cargo install wchisp' से, और देखें कि यह PATH में हो।",
+  "usbUdevRulesMissing": "USB इस्तेमाल करने की अनुमति नहीं है। बैज के लिए udev नियम सेट करें।",
+  "flashFailed": "फ़र्मवेयर नहीं लिखा जा सका। कृपया फिर से कोशिश करें।",
+  "notSupportedEmojis": "यह इमोजी अभी समर्थित नहीं है"
 }

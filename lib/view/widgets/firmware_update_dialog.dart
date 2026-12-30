@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../others/localization_service.dart';
 import '../../others/toast_utils.dart';
+import '../../others/app_logger.dart';
+import '../../providers/firmware_flash_state.dart';
 import '../../providers/firmware_update_usb.dart';
 import '../../providers/firmware_update_ble.dart';
 import '../../providers/main_navigation.dart';
@@ -20,6 +22,9 @@ class FirmwareUpdateDialog extends StatefulWidget {
   final FirmwareUpdateService service;
   final String downloadUrl;
 
+  /// Whether the update can be written over Bluetooth.
+  final bool offersBluetooth;
+
   const FirmwareUpdateDialog({
     super.key,
     required this.version,
@@ -27,6 +32,7 @@ class FirmwareUpdateDialog extends StatefulWidget {
     required this.releaseAssets,
     required this.service,
     required this.downloadUrl,
+    this.offersBluetooth = true,
   });
 
   @override
@@ -156,11 +162,14 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
       }
 
       ToastUtils().showToast(l10n.firmwareUpdateSuccess);
+      GetIt.instance<FirmwareFlashState>().setAvailableUpdate(null);
       if (mounted) {
         Navigator.of(context).pop();
       }
     } catch (e) {
-      ToastUtils().showToast('Error: $e');
+      logger.e('Flash USB error: $e');
+      ToastUtils().showErrorToast(
+          e is FirmwareFlashException ? e.message : l10n.flashFailed);
       if (mounted) {
         setState(() {
           _isFlashing = false;
@@ -174,106 +183,112 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          const Icon(Icons.usb, color: Colors.red),
-          const SizedBox(width: 10),
-          Expanded(child: Text(l10n.newFirmwareVersionFound)),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('${l10n.dialogNewFirmwareVersionFound}\n'),
-          Text(l10n.versionLabel(widget.version),
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          Text(l10n.releasedLabel(widget.date),
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          if (_isFlashing) ...[
-            LinearProgressIndicator(
-              color: Colors.red,
-              backgroundColor: Colors.red.shade100,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _flashStatusText,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-            ),
-          ] else ...[
-            Row(
-              children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Checkbox(
-                    activeColor: Colors.red,
-                    value: _dontRemindAgain,
-                    onChanged: (bool? value) {
-                      setState(() {
-                        _dontRemindAgain = value ?? false;
-                      });
-                    },
-                  ),
+    // The system's back gesture must not hide that the badge is being written.
+    return PopScope(
+        canPop: !_isFlashing,
+        child: AlertDialog(
+          scrollable: true,
+          title: Row(
+            children: [
+              const Icon(Icons.usb, color: Colors.red),
+              const SizedBox(width: 10),
+              Expanded(child: Text(l10n.newFirmwareVersionFound)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${l10n.dialogNewFirmwareVersionFound}\n'),
+              Text(l10n.versionLabel(widget.version),
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(l10n.releasedLabel(widget.date),
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              if (_isFlashing) ...[
+                LinearProgressIndicator(
+                  color: Colors.red,
+                  backgroundColor: Colors.red.shade100,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.dontRememberFirmwareVersionUpdate,
-                    style: const TextStyle(fontSize: 14),
-                  ),
+                const SizedBox(height: 6),
+                Text(
+                  _flashStatusText,
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Checkbox(
+                        activeColor: Colors.red,
+                        value: _dontRemindAgain,
+                        onChanged: (bool? value) {
+                          setState(() {
+                            _dontRemindAgain = value ?? false;
+                          });
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l10n.dontRememberFirmwareVersionUpdate,
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
-        ],
-      ),
-      actions: [
-        if (!_isFlashing) ...[
-          TextButton(
-            onPressed: () async {
-              if (_dontRemindAgain) {
-                await _skipVersionPermanently(widget.version);
-              }
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: Text(l10n.laterButton),
+            ],
           ),
-          if (Platform.isAndroid || Platform.isLinux)
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
+          actions: [
+            if (!_isFlashing) ...[
+              TextButton(
+                onPressed: () async {
+                  if (_dontRemindAgain) {
+                    await _skipVersionPermanently(widget.version);
+                  }
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: Text(l10n.laterButton),
               ),
-              icon: const Icon(Icons.usb, size: 18),
-              onPressed: _startUsbFlash,
-              label: Text(l10n.flashViaUsb),
-            ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (_dontRemindAgain) {
-                await _skipVersionPermanently(widget.version);
-              }
-              if (!context.mounted) return;
-              final navigator = Navigator.of(context)..pop();
-              if (navigator.canPop()) {
-                // Another screen covers the bottom bar.
-                navigator.push(MaterialPageRoute<void>(
-                    builder: (_) => const SettingsScreen()));
-              } else {
-                GetIt.instance<MainNavigation>().open(AppPage.settings);
-              }
-            },
-            child: Text(l10n.flashViaBLE),
-          ),
-        ],
-      ],
-    );
+              if (Platform.isAndroid || Platform.isLinux)
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.usb, size: 18),
+                  onPressed: _startUsbFlash,
+                  label: Text(l10n.flashViaUsb),
+                ),
+              if (widget.offersBluetooth)
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    if (_dontRemindAgain) {
+                      await _skipVersionPermanently(widget.version);
+                    }
+                    if (!context.mounted) return;
+                    GetIt.instance<FirmwareFlashState>().requestShowUpdate();
+                    final navigator = Navigator.of(context)..pop();
+                    if (navigator.canPop()) {
+                      // Another screen covers the bottom bar.
+                      navigator.push(MaterialPageRoute<void>(
+                          builder: (_) => const SettingsScreen()));
+                    } else {
+                      GetIt.instance<MainNavigation>().open(AppPage.settings);
+                    }
+                  },
+                  child: Text(l10n.flashViaBLE),
+                ),
+            ],
+          ],
+        ));
   }
 }

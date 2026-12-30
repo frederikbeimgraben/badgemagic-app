@@ -46,6 +46,7 @@ app.*.map.json
 /android/app/release
 
 screenshots/
+!/docs/images/screenshots/
 
 #App localizations files
 /lib/l10n/app_localizations*

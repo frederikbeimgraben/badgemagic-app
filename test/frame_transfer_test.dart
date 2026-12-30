@@ -5,7 +5,11 @@ import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/communication/write_state.dart';
+import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/models/messages.dart';
+import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
+import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
@@ -83,9 +87,10 @@ void main() {
         () => BleDialogController());
 
     final snake = SnakeAnimation();
-    final manager = FrameTransferManager((frameWidth) => framesToMessage(
-        badgeFrames(snake)!, Speed.eight,
-        frameWidth: frameWidth));
+    final manager = DataTransferManager(Data(messages: [
+      framesToMessage(badgeFrames(snake)!, Speed.eight,
+          frameWidth: manufacturerFrameWidth)
+    ]));
 
     // One manager for all badges: nothing of the last badge may stick.
     for (final id in ['open 1', 'manufacturer', 'open 2']) {
@@ -145,9 +150,74 @@ void main() {
 
       final sent = badgeData.manager!.data.messages.single;
       final expected = framesToMessage(frames, Speed.three,
-          flash: true, marquee: false, invert: true);
+          frameWidth: manufacturerFrameWidth,
+          flash: true,
+          marquee: false,
+          invert: true);
       expect(sent.toJson(), expected.toJson());
     }
     provider.dispose();
+  });
+
+  group('saved badges', () {
+    final snake = badgeFrames(SnakeAnimation())!;
+    int columns(Message message) =>
+        hexStringToBool(message.text.join()).first.length;
+
+    test('frames are cut to the width of the badge', () {
+      final saved = framesToMessage(snake, Speed.two,
+          frameWidth: manufacturerFrameWidth, flash: true, invert: true);
+      final open = messageForBadge(saved, frameWidth: openFirmwareFrameWidth);
+      expect(
+          open.toJson(),
+          framesToMessage(snake, Speed.two, flash: true, invert: true)
+              .toJson());
+      expect(messageForBadge(saved, frameWidth: manufacturerFrameWidth),
+          same(saved));
+    });
+
+    test('text in the animation mode stays as it is', () {
+      // As wide as one frame.
+      final text = Message(
+          text: List.filled(6, '00386CC6C6FEC6C6C6C600'), mode: Mode.animation);
+      expect(messageForBadge(text, frameWidth: openFirmwareFrameWidth),
+          same(text));
+    });
+
+    test('frames survive being saved', () {
+      final saved =
+          framesToMessage(snake, Speed.two, frameWidth: manufacturerFrameWidth);
+      final open = messageForBadge(Message.fromJson(saved.toJson()),
+          frameWidth: openFirmwareFrameWidth);
+      expect(open.toJson(), framesToMessage(snake, Speed.two).toJson());
+    });
+
+    test('a damaged message does not end a transfer to several badges', () {
+      for (final text in [
+        <String>[],
+        [List.filled(48, '00').join()],
+      ]) {
+        final damaged = Message(
+            text: text,
+            mode: Mode.animation,
+            frameWidth: manufacturerFrameWidth);
+        expect(messageForBadge(damaged, frameWidth: openFirmwareFrameWidth),
+            same(damaged));
+      }
+    });
+
+    test('modes that no firmware knows are sent as frames', () {
+      for (final mode in Mode.values) {
+        final saved = Message(text: ['00386CC6C6FEC6C6C6C600'], mode: mode);
+        final sent = messageForBadge(saved, frameWidth: openFirmwareFrameWidth);
+        if (mode.index <= Mode.laser.index) {
+          expect(sent, same(saved), reason: '$mode');
+        } else {
+          expect(sent.mode, Mode.animation, reason: '$mode');
+          expect(columns(sent) % 8, 0, reason: '$mode');
+          expect(columns(sent), greaterThanOrEqualTo(88), reason: '$mode');
+        }
+      }
+    });
   });
 }

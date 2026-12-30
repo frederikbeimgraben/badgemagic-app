@@ -134,7 +134,7 @@
   "free": "Бесплатно",
   "github": "GitHub",
   "hindi": "Хинди",
-  "import": "Импортировать",
+  "import": "Импорт",
   "importFromFile": "Импортировать из файла",
   "importFromImage": "Импортировать из изображения",
   "inText": "В",
@@ -234,5 +234,14 @@
   "veryFast": "Очень быстро",
   "openSourceLicensesDescription": "Просмотреть лицензии библиотек с открытым исходным кодом, используемых в этом приложении.",
   "wipe": "Стереть",
-  "yes": "Да"
+  "yes": "Да",
+  "noFileSelected": "Файл не выбран",
+  "couldNotImportBadge": "Не удалось импортировать файл. Выберите файл бейджа или GIF.",
+  "emojiImportedSuccessfully": "Эмодзи импортирован",
+  "couldNotImportEmoji": "Не удалось импортировать файл как эмодзи.",
+  "couldNotOpenLink": "Не удалось открыть ссылку. Попробуйте ещё раз.",
+  "wchispNotFound": "Программа wchisp не найдена. Установите её, например командой 'cargo install wchisp', и проверьте, что она есть в PATH.",
+  "usbUdevRulesMissing": "Нет доступа к USB. Настройте правила udev для бейджа.",
+  "flashFailed": "Не удалось записать прошивку. Попробуйте ещё раз.",
+  "notSupportedEmojis": "Этот эмодзи пока не поддерживается"
 }

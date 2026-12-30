@@ -103,6 +103,13 @@ class BadgeScanProvider with ChangeNotifier {
     await prefs.setString('send_target', target.name);
   }
 
+  /// Shows the new name of the badge [id] if transfers go to it.
+  void renameTargetBadge(String id, String name) {
+    if (_targetBadge?.id == id) {
+      setSendTarget(SendTarget.badge, badge: (id: id, name: name));
+    }
+  }
+
   void setBadgeNames(List<String> names) {
     final seen = <String>{};
     _badgeNames = names.map((name) => name.trim()).where((name) {

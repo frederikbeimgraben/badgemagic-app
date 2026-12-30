@@ -44,7 +44,7 @@ class SendState extends NormalBleState {
       final result = await sendToBadge(badge, cancellation);
       // Next-Gen badges stay connected for commands, which the app supports
       // for one badge at a time only.
-      if (result.isNextGen) await _disconnect(badge);
+      if (result.connectedBadge != null) await _disconnect(badge);
       if (cancellation.isCancelled) return result;
       if (!result.isSuccess) failed.add(badge);
     }

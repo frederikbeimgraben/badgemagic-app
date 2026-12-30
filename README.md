@@ -13,13 +13,14 @@ The Badge Magic app is a comprehensive LED badge management system that lets you
 ## Key Features
 
 ### 🎨 **Multi-Mode Creation**
-- **Text Mode**: Create animated text with 22 different transition effects
+- **Text Mode**: Create text with 9 different movements, 8 fonts, and 3 sizes
 - **Draw Mode**: Freehand drawing with shape tools (square, rectangle, circle, triangle)
 - **Emojis**: Insert ready-made graphics or draw and import your own
 - **Animation Mode**: Advanced animations including Pacman, hearts, fireworks, and more
 
 ### 🎭 **Animation & Effects**
-- **22 Animation Types**: Left, Right, Up, Down, Fixed, Splitting, Snowflake, Picture, Laser, Pacman, Chevron, Diamond, Broken Hearts, Cupid, Feet, Fish, Diagonal, Emergency, Beating Hearts, Fireworks, Digital Rain (Equalizer), and Cycle
+- **9 Movements for Text**: Left, Right, Up, Down, Fixed, Splitting, Snowflake, Picture, and Laser
+- **Full-Screen Scenes**: Animations such as Pacman, Chevron, Hearts, Fish, Fireworks, Snake, Digital Rain, and Charging, and GIFs
 - **3 Visual Effects**: Flash, Invert, and Marquee
 - **Speed Control**: Slider with 8 speeds
 - **Motion Tab**: Movements of the text
@@ -63,8 +64,8 @@ The project is based on the work of [Nilhcem](https://github.com/Nilhcem) and ha
 ## How It Works
 
 ### Creating Badges
-1. **Text Creation**: Enter your message in the text field and choose from 22 different animations
-2. **Speed Control**: Use the radial dial to set animation speed (8 levels from slow to very fast)
+1. **Text Creation**: Enter your message in the text field and choose one of 9 movements, or a full-screen scene instead of the text
+2. **Speed Control**: Use the slider to set the speed (8 levels from slow to very fast)
 3. **Effects**: Apply visual effects like flash, invert, or marquee
 4. **Preview**: See your badge in real-time on the virtual LED display
 5. **Save**: Store your creation with a custom name for future use
@@ -130,35 +131,38 @@ There are a number of devices with Bluetooth on the market. As far as we can tel
 
 <table>
   <tr>
-    <td><img src="https://raw.githubusercontent.com/fossasia/badgemagic-app/fastlane-android/metadata/android/en-US/images/phoneScreenshots/Pixel_6-1_home_screen.png" width="1080"/></td>
-    <td><img src="https://raw.githubusercontent.com/fossasia/badgemagic-app/fastlane-android/metadata/android/en-US/images/phoneScreenshots/Pixel_6-2_text_badge.png" width="1080"/></td>
-    <td><img src="https://raw.githubusercontent.com/fossasia/badgemagic-app/fastlane-android/metadata/android/en-US/images/phoneScreenshots/Pixel_6-3_emoji_badge.png" width="1080"/></td>
-    <td><img src="https://raw.githubusercontent.com/fossasia/badgemagic-app/fastlane-android/metadata/android/en-US/images/phoneScreenshots/Pixel_6-4_inverted_emoji_badge.png" width="1080"/></td>
+    <td><img src="docs/images/screenshots/1_text.png" alt="Create page with the text tab" width="1080"/></td>
+    <td><img src="docs/images/screenshots/2_motion.png" alt="Motion tab" width="1080"/></td>
+    <td><img src="docs/images/screenshots/3_scenes.png" alt="Scenes tab" width="1080"/></td>
+    <td><img src="docs/images/screenshots/4_emojis.png" alt="Emoji picker" width="1080"/></td>
   </tr>
   <tr>
-    <td><img src="https://raw.githubusercontent.com/fossasia/badgemagic-app/fastlane-android/metadata/android/en-US/images/phoneScreenshots/Pixel_6-5_saved_badges.png" width="1080"/></td>
-    <td><img src="https://raw.githubusercontent.com/fossasia/badgemagic-app/fastlane-android/metadata/android/en-US/images/phoneScreenshots/Pixel_6-6_saved_badges_clicked.png" width="1080"/></td>
-    <td colspan="2">
-      <img src="https://raw.githubusercontent.com/fossasia/badgemagic-app/fastlane-android/metadata/android/en-US/images/phoneScreenshots/Pixel_6-7_draw_badge.png" width="2146"/>
-    </td>
+    <td><img src="docs/images/screenshots/5_choose_badge.png" alt="List of badges to send to" width="1080"/></td>
+    <td><img src="docs/images/screenshots/6_badges.png" alt="Library with saved badges" width="1080"/></td>
+    <td><img src="docs/images/screenshots/7_my_emojis.png" alt="Library with your own emojis" width="1080"/></td>
+    <td><img src="docs/images/screenshots/8_settings.png" alt="Settings" width="1080"/></td>
+  </tr>
+  <tr>
+    <td colspan="4"><img src="docs/images/screenshots/9_draw.png" alt="Drawing an emoji" width="2146"/></td>
   </tr>
 </table>
 
 ### App Interface Overview
 
-The app features a modern, tabbed interface with four main sections:
+The bar at the bottom switches between three pages:
 
-1. **Text Tab**: Font and size of the text
-2. **Motion Tab**: Speed (8 levels) and movement of the text (Left, Right, Up, Down, Fixed, and more)
-3. **Effects Tab**: Visual effects (Flash, Invert, Marquee)
-4. **Scenes Tab**: Full-screen animations including Pacman, Hearts, Fireworks, and more
+- **Create**: Write a text, choose how it looks and moves, and send it to a badge
+- **Library**: Your saved badges and your own emojis, each on its own tab
+- **Settings**: Language, Bluetooth and USB transfers, firmware updates, and links to help and the shop
 
-### Key Screens
+Below the text field, the Create page has four tabs:
 
-- **Home Screen**: Main creation interface with text input and animation controls
-- **Draw Badge Screen**: Pixel-perfect drawing with shape tools and undo/redo
-- **Library**: Your own emojis, and a badge library with custom slot selection for batch operations
-- **Settings Screen**: Bluetooth device management and language preferences
+1. **Text**: Font and size of the text
+2. **Motion**: Speed (8 levels) and movement of the text (Left, Right, Up, Down, Fixed, and more)
+3. **Effects**: Visual effects (Flash, Invert, Marquee)
+4. **Scenes**: Full-screen animations including Pacman, Hearts, Fireworks, and more
+
+The "Send to" line above the send button sets which badge a Bluetooth transfer goes to. By default, the app asks every time.
 
 ## Reverse-Engineering Bluetooth LE Devices
 

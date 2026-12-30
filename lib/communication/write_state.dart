@@ -133,7 +133,7 @@ class WriteState extends NormalBleState {
       return CompletedState(
         isSuccess: true,
         message: l10n.transferSucceeded,
-        isNextGen: verifiedNextGen,
+        connectedBadge: verifiedNextGen ? device : null,
       );
     } catch (e) {
       logger.e("Transfer failed: $e");

@@ -133,11 +133,9 @@ void main() {
   testWidgets('Last settings entry scrolls above the system navigation bar',
       (tester) async {
     await pumpScreen(tester, const SettingsScreen());
-    // The list learns its full length only while it scrolls.
-    for (var i = 0; i < 3; i++) {
-      await tester.drag(find.byType(ListView), const Offset(0, -3000));
-      await tester.pump(const Duration(seconds: 1));
-    }
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -3000));
+    await tester.pump(const Duration(seconds: 1));
 
     expect(tester.getRect(find.byType(ListTile).last).bottom,
         lessThanOrEqualTo(_visibleBottom));

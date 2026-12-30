@@ -1,22 +1,21 @@
-import 'package:badgemagic/communication/bluetooth_check.dart';
-import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
-import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
-import 'package:get_it/get_it.dart';
-import 'package:badgemagic/communication/datagenerator.dart';
-import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/badge_animation/ani_cycle.dart';
+import 'package:badgemagic/badge_animation/animation_abstract.dart';
 import 'package:badgemagic/models/messages.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
-import 'package:badgemagic/others/app_logger.dart';
+import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
+import 'package:badgemagic/providers/animation_badge_provider.dart';
+import 'package:badgemagic/providers/badge_message_provider.dart';
 
 /// Columns per frame in the "animation" mode of the open badge firmware.
 const int openFirmwareFrameWidth = animationBadgeWidth;
 
 /// Columns per frame in the "animation" mode of the manufacturer's firmware.
-/// The last 4 do not fit on the display.
+/// The last 4 do not fit on the display. The app also stores its messages with
+/// this width, and [messageForBadge] adapts them to the badge.
 const int manufacturerFrameWidth = 48;
 
 /// Default Bluetooth name of badges with the open firmware.
@@ -50,6 +49,7 @@ Message framesToMessage(
     speed: speed,
     flash: flash,
     marquee: marquee,
+    frameWidth: frameWidth,
   );
 }
 
@@ -65,64 +65,46 @@ List<List<List<bool>>> _fillLastBlock(
       : [...frames, frames.last];
 }
 
-/// Creates the data that is sent once the badge is connected, because the width
-/// of a frame depends on its firmware. Over USB the firmware is unknown, and the
-/// badge is taken for one with the open firmware.
-class FrameTransferManager extends DataTransferManager {
-  final Message Function(int frameWidth) createMessage;
-
-  /// [data] has the frames for the open firmware, whatever the badge is.
-  FrameTransferManager(this.createMessage)
-      : super(Data(messages: [createMessage(openFirmwareFrameWidth)]));
-
-  int get _frameWidth {
-    final bool isOpenFirmware = connectedDevice == null ||
-        isNextGenBadge == true ||
-        // In case the open firmware is too old for the next-gen service.
-        connectedDevice?.name?.trim().toLowerCase() ==
-            openFirmwareBadgeName.toLowerCase();
-    return isOpenFirmware ? openFirmwareFrameWidth : manufacturerFrameWidth;
-  }
-
-  @override
-  Future<List<List<int>>> generateDataChunk() async {
-    logger.d('Frame width of the connected badge: $_frameWidth');
-    return converter.convert(Data(messages: [createMessage(_frameWidth)]));
-  }
+/// Returns [message] the way a badge can play it that shows [frameWidth] columns
+/// per frame in its "animation" mode.
+///
+/// Older versions of the app saved badges in modes that no firmware knows. The
+/// app draws their frames instead, as it does for scenes.
+Message messageForBadge(Message message, {required int frameWidth}) {
+  final frames = message.mode.index > Mode.laser.index
+      ? badgeFrames(_sceneOf(message.mode))
+      : _storedFrames(message, frameWidth);
+  if (frames == null) return message;
+  return framesToMessage(frames, message.speed,
+      frameWidth: frameWidth, flash: message.flash, marquee: message.marquee);
 }
 
-Future<void> transferFrames(
-  List<List<List<bool>>> frames,
-  Future<void> Function(DataTransferManager) transferData,
-  Speed speed, {
-  bool flash = false,
-  bool marquee = false,
-  bool invert = false,
-  bool skipAdapterCheck = false,
-}) async {
-  if (!skipAdapterCheck) {
-    final problem = await prepareBluetooth();
-    if (problem != null) {
-      GetIt.instance<BleDialogController>()
-          .update(BleDialogStatus.error, problem);
-      return;
-    }
+BadgeAnimation _sceneOf(Mode mode) {
+  for (final MapEntry(key: index, value: saved) in modeValueMap.entries) {
+    if (saved == mode) return animationMap[index]!;
   }
+  return CycleAnimation();
+}
 
-  logger.i('Starting animation transfer (${frames.length} frames)...');
-  try {
-    await transferData(FrameTransferManager(
-      (frameWidth) => framesToMessage(
-        frames,
-        speed,
-        frameWidth: frameWidth,
-        flash: flash,
-        marquee: marquee,
-        invert: invert,
-      ),
-    ));
-    logger.i('Animation transfer completed successfully!');
-  } catch (e, st) {
-    logger.e('Animation transfer failed: $e\n$st');
+/// The frames of a stored message, or null if they already fit or there are
+/// none.
+List<List<List<bool>>>? _storedFrames(Message message, int frameWidth) {
+  final int? stored = message.frameWidth;
+  if (stored == null ||
+      stored == frameWidth ||
+      stored < animationBadgeWidth ||
+      message.text.join().isEmpty) {
+    return null;
   }
+  final strip = hexStringToBool(message.text.join());
+  // A damaged file, whose rows have different lengths.
+  if (strip.last.length != strip.first.length) return null;
+  return [
+    for (int start = 0;
+        start + animationBadgeWidth <= strip.first.length;
+        start += stored)
+      [
+        for (final row in strip) row.sublist(start, start + animationBadgeWidth)
+      ],
+  ];
 }

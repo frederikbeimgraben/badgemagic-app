@@ -166,6 +166,8 @@ class InlineImageProvider extends ChangeNotifier {
 
   /// Inserts [text] at the cursor of the active text field.
   void insertText(String text) {
+    // Text that a scene hides comes back instead of getting lost.
+    if (activeFrameController == null && message.text.isEmpty) restoreText();
     final target = activeFrameController ?? message;
     int cursorPos =
         target.selection.baseOffset == -1 ? 0 : target.selection.baseOffset;

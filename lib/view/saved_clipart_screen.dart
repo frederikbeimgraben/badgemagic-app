@@ -6,6 +6,7 @@ import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/main_navigation.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/others/toast_utils.dart';
+import 'package:badgemagic/view/widgets/app_bar_button.dart';
 import 'package:badgemagic/view/widgets/clipart_list_view.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,26 +91,10 @@ class _SavedClipartScreenState extends State<SavedClipartScreen> {
       title: l10n.library,
       bottom: widget.tabs,
       actions: [
-        TextButton(
-          onPressed: () => file.importClipart(context),
-          child: Text(
-            l10n.import,
-            style: const TextStyle(color: drawerHeaderTitle),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pushNamed(context, '/drawBadge');
-          },
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 6.h),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(
-            l10n.draw,
-            style: const TextStyle(color: drawerHeaderTitle),
-          ),
+        AppBarButton(label: l10n.import, onPressed: file.importClipart),
+        AppBarButton(
+          label: l10n.draw,
+          onPressed: () => Navigator.pushNamed(context, '/drawBadge'),
         ),
       ],
       body: imageprovider.clipartsCache.isEmpty

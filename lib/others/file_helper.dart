@@ -2,16 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/storage/badge_text_storage.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/clipart_image_processor.dart';
+import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
+import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/file_storage.dart';
 import 'package:badgemagic/others/image_utils.dart';
+import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
@@ -21,6 +25,8 @@ class FileHelper {
   final InlineImageProvider imageCacheProvider =
       GetIt.instance<InlineImageProvider>();
   ImageUtils imageUtils = ImageUtils();
+
+  AppLocalizations get _l10n => GetIt.instance.get<LocalizationService>().l10n;
 
   void addToCache(Uint8List imageData, String filename) {
     int key;
@@ -228,7 +234,8 @@ class FileHelper {
       name.contains('/') || name.contains('\\');
 
   /// Saves [data] as `[filename].json` and returns whether it was written.
-  /// Writes a badge. [textStyle] holds the font and size to edit it with.
+  ///
+  /// [textStyle] holds the font and size to edit it with.
   Future<bool> saveBadgeData(Data data, String filename, bool invert,
       {Map<String, String?> textStyle = const {}}) async {
     try {
@@ -423,15 +430,25 @@ class FileHelper {
       if (baseName.isEmpty) {
         baseName = 'Imported Badge';
       }
-      Data data = Data.fromJson(badgeJson);
-      String filename = await _uniqueBadgeFilename(baseName);
-      await FileStorage.write('$filename.json', jsonEncode(data.toJson()));
-      logger.d('Imported badge from QR: $filename');
+      await _writeImportedBadge(baseName, badgeJson);
       return true;
     } catch (e) {
       logger.i('Error importing badge from QR: $e');
       return false;
     }
+  }
+
+  /// Saves an imported badge under a name that no other badge has.
+  ///
+  /// Keeps fields that [Data] does not know, such as the font and the size.
+  Future<void> _writeImportedBadge(
+      String name, Map<String, dynamic> json) async {
+    final badge = normalizeBadge(json);
+    // Throws if this is not a badge.
+    Data.fromJson(badge);
+    final filename = await _uniqueBadgeFilename(name);
+    await FileStorage.write('$filename.json', jsonEncode(badge));
+    logger.d('Imported badge: $filename');
   }
 
   Future<String> _uniqueBadgeFilename(String baseName) async {
@@ -445,7 +462,7 @@ class FileHelper {
     return candidate;
   }
 
-  Future<bool> importBadgeData(BuildContext context) async {
+  Future<bool> importBadgeData() async {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -453,58 +470,37 @@ class FileHelper {
       );
 
       if (result.isEmpty) {
-        ToastUtils().showToast('No file selected');
+        ToastUtils().showToast(_l10n.noFileSelected);
         return false;
       }
 
       final pickedFile = result.first;
       File file = File(pickedFile.path!);
 
+      final extension = RegExp(r'\.(gif|json)$', caseSensitive: false);
+      final name = pickedFile.name.replaceFirst(extension, '');
       if (file.path.toLowerCase().endsWith('.gif')) {
-        final fileName = file.uri.pathSegments.last.replaceAll('.gif', '.json');
-
-        final hexFrames =
-            imageUtils.convertGifFramesToLEDHex(await file.readAsBytes());
-
-        Data data = Data.fromJson({
-          "messages": [
-            {
-              "text": hexFrames,
-              "flash": false,
-              "marquee": false,
-              "speed": "0x70",
-              "mode": "0x05"
-            }
-          ],
-        });
-
-        await FileStorage.write(fileName, jsonEncode(data.toJson()));
-
-        logger.d('Imported badge: $fileName, data: $data');
-
+        final frames =
+            imageUtils.decodeGifFramesToBool(await file.readAsBytes());
+        if (frames.isEmpty) throw Exception('Failed to decode GIF');
+        final message = framesToMessage(limitFrames(frames), Speed.eight,
+            frameWidth: manufacturerFrameWidth);
+        await _writeImportedBadge(name, Data(messages: [message]).toJson());
         return true;
       } else if (file.path.toLowerCase().endsWith('.json')) {
-        Data data = Data.fromJson(jsonDecode(await file.readAsString()));
-
-        await FileStorage.write(pickedFile.name, jsonEncode(data.toJson()));
-
-        logger.d('Imported badge to: ${pickedFile.name}, data: $data');
-
+        await _writeImportedBadge(name, jsonDecode(await file.readAsString()));
         return true;
       } else {
         throw Exception('Only .gif and .json are supported!');
       }
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error importing badge: $e')),
-        );
-      }
+      logger.i('Error importing badge: $e');
+      ToastUtils().showToast(_l10n.couldNotImportBadge);
       return false;
     }
   }
 
-  Future<bool> importClipart(BuildContext context) async {
+  Future<bool> importClipart() async {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -512,7 +508,7 @@ class FileHelper {
       );
 
       if (result.isEmpty) {
-        ToastUtils().showToast('No file selected');
+        ToastUtils().showToast(_l10n.noFileSelected);
         return false;
       }
 
@@ -544,7 +540,7 @@ class FileHelper {
         await _addImageDataToCache(imageData, newFilename);
 
         logger.d('Clipart imported successfully: $newFilename');
-        ToastUtils().showToast('Emoji imported successfully!');
+        ToastUtils().showToast(_l10n.emojiImportedSuccessfully);
         return true;
       } else {
         throw Exception(
@@ -552,7 +548,7 @@ class FileHelper {
       }
     } catch (e) {
       logger.i('Error importing clipart: $e');
-
+      ToastUtils().showToast(_l10n.couldNotImportEmoji);
       return false;
     }
   }

@@ -4,13 +4,13 @@ import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/l10n/app_localizations.dart';
-import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/qr_scan_screen.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/main_navigation.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
+import 'package:badgemagic/view/widgets/app_bar_button.dart';
 import 'package:badgemagic/view/widgets/badge_action_buttons.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
@@ -83,7 +83,7 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
   }
 
   Future<void> _importFromFile(AppLocalizations l10n) async {
-    final value = await fileHelper.importBadgeData(context);
+    final value = await fileHelper.importBadgeData();
     if (value) {
       toastUtils.showToast(l10n.badgeImportedSuccessfully);
       await fileHelper.getBadgeDataFiles();
@@ -203,24 +203,9 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
             onPressed: () => _deleteSelected(context, slots),
           )
         else
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 8.w),
-            child: TextButton(
-              onPressed: () => _showImportOptions(context, l10n),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.small.r),
-                  side: const BorderSide(color: drawerHeaderTitle),
-                ),
-              ),
-              child: Text(
-                l10n.import,
-                style: const TextStyle(color: drawerHeaderTitle),
-              ),
-            ),
+          AppBarButton(
+            label: l10n.import,
+            onPressed: () => _showImportOptions(context, l10n),
           ),
       ],
       bottomNavigationBar: isSelecting

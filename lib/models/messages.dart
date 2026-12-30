@@ -9,6 +9,9 @@ class Message {
   final Mode mode;
   final int? animationIndex;
 
+  /// Columns per frame if [text] is a strip of frames, or null for a text.
+  final int? frameWidth;
+
   Message({
     required this.text,
     this.flash = false,
@@ -16,6 +19,7 @@ class Message {
     this.speed = Speed.one,
     this.mode = Mode.left,
     this.animationIndex,
+    this.frameWidth,
   });
 
   Map<String, dynamic> toJson() => {
@@ -25,6 +29,7 @@ class Message {
         'speed': speed.hexValue,
         'mode': mode.hexValue,
         if (animationIndex != null) 'animationIndex': animationIndex,
+        if (frameWidth != null) 'frameWidth': frameWidth,
       };
 
   factory Message.fromJson(Map<String, dynamic> json) {
@@ -56,6 +61,7 @@ class Message {
       speed: Speed.fromHex(json['speed'] as String),
       mode: Mode.fromHex(json['mode'] as String),
       animationIndex: json['animationIndex'] as int?,
+      frameWidth: json['frameWidth'] as int?,
     );
   }
 }

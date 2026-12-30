@@ -13,6 +13,7 @@ import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/messages.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
+import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,7 +58,6 @@ Map<int, Speed> speedMap = {
 class BadgeMessageProvider {
   FileHelper fileHelper = FileHelper();
   Converters converters = Converters();
-  DataTransferManager? deviceManager;
 
   bool isHardwareUnlocked = false;
   String? savedPin;
@@ -114,6 +114,9 @@ class BadgeMessageProvider {
       cancellation: cancellation,
       sendToBadge: sendToBadge,
     );
+    // A connected badge does not show up in the search.
+    await AnimationBadgeProvider.releaseConnectedBadge();
+    if (cancellation.isCancelled) return null;
     DateTime now = DateTime.now();
     BleState? lastState;
 
@@ -135,7 +138,6 @@ class BadgeMessageProvider {
       DataTransferManager manager,
       TransferCancellation cancellation,
       BuildContext context) async {
-    deviceManager = manager;
     manager.clearConnectedDevice();
     final result = await ConnectState(
       cancellation: cancellation,

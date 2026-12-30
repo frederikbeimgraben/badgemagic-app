@@ -1,3 +1,4 @@
+import 'package:badgemagic/providers/firmware_flash_state.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
@@ -12,5 +13,6 @@ void setupLocator() {
   getIt.registerLazySingleton<FontProvider>(() => FontProvider());
   getIt.registerLazySingleton<BadgeScanProvider>(() => BadgeScanProvider());
   getIt.registerLazySingleton<MainNavigation>(() => MainNavigation());
+  getIt.registerLazySingleton<FirmwareFlashState>(() => FirmwareFlashState());
   getIt.registerLazySingleton<LocalizationService>(() => LocalizationService());
 }

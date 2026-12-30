@@ -3,13 +3,11 @@ import 'dart:io';
 import 'package:badgemagic/main.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
+import 'package:badgemagic/providers/firmware_flash_state.dart';
 import 'package:badgemagic/providers/firmware_update_ble.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
-import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/main_navigation.dart';
-import 'package:badgemagic/providers/speed_dial_provider.dart';
-import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/view/about_us_screen.dart';
 import 'package:badgemagic/view/draw_badge_screen.dart';
 import 'package:badgemagic/view/home_screen.dart';
@@ -26,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 
 import 'utils/app_harness.dart';
@@ -34,32 +33,6 @@ const _clipart = '[[1,0,1],[0,1,0],[1,0,1]]';
 
 void main() {
   setUpApp();
-
-  Future<void> pumpMain(WidgetTester tester) async {
-    appLocale.value = const Locale('en');
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(400, 1000);
-    addTearDown(tester.view.reset);
-    await tester.runAsync(images.generateImageCache);
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<InlineImageProvider>.value(value: images),
-          ChangeNotifierProvider<FontProvider>.value(
-              value: GetIt.instance<FontProvider>()),
-          ChangeNotifierProvider<BadgeScanProvider>.value(
-              value: GetIt.instance<BadgeScanProvider>()),
-          ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
-          ChangeNotifierProvider(
-              create: (context) =>
-                  SpeedDialProvider(context.read<AnimationBadgeProvider>())),
-          ChangeNotifierProvider(create: (_) => UsbTransferProvider()),
-        ],
-        child: const MyApp(),
-      ),
-    );
-    await settle(tester);
-  }
 
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -178,6 +151,17 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('An emoji with few rows can be edited', (tester) async {
+    File('${documents.path}/data_star_1.json').writeAsStringSync(_clipart);
+    await pumpMain(tester);
+    await tapAndSettle(tester, destination('Library'));
+    await tapAndSettle(tester, find.text('My emojis'));
+    await tapAndSettle(tester, find.byTooltip('Edit emoji'));
+    expect(find.byType(DrawBadge), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('Draw opens from the Library and new emojis show up',
       (tester) async {
     await pumpMain(tester);
@@ -292,8 +276,12 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
     }
 
+    SharedPreferences.setMockInitialValues({'developer_mode': true});
+    GetIt.instance<FirmwareFlashState>().setAvailableUpdate(
+        {'version': '9.9', 'date': '', 'hasOtaFirmware': true});
     await chooseBluetooth();
     expect(selectedPage(tester), AppPage.settings.index);
+    expect(find.text('Flash via BLE').hitTestable(), findsOneWidget);
     await tapAndSettle(tester, destination('Create'));
 
     // With another screen on top, back leads to that screen again.
@@ -303,6 +291,44 @@ void main() {
     await chooseBluetooth();
     await tapAndSettle(tester, find.byType(BackButton));
     expect(find.byType(DrawBadge), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('An update found while the settings are open can be started',
+      (tester) async {
+    await pumpMain(tester);
+    await tapAndSettle(tester, destination('Settings'));
+    GetIt.instance<FirmwareFlashState>()
+      ..setAvailableUpdate(
+          {'version': '9.9', 'date': '', 'hasOtaFirmware': true})
+      ..requestShowUpdate();
+    await settle(tester);
+    expect(find.text('Flash via BLE').hitTestable(), findsOneWidget);
+    expect(GetIt.instance<FirmwareFlashState>().showUpdate, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('Firmware progress is still shown after a look at another page',
+      (tester) async {
+    final flash = GetIt.instance<FirmwareFlashState>()
+      ..setAvailableUpdate({'version': '9.9', 'date': '', 'changelog': ''})
+      ..report('Writing 10%', progress: 0.1);
+    await pumpMain(tester);
+    Future<void> expectStatus(String status) async {
+      await tapAndSettle(tester, destination('Settings'));
+      await tester.scrollUntilVisible(find.text(status), 300,
+          scrollable: find.byType(Scrollable).first);
+    }
+
+    await expectStatus('Writing 10%');
+
+    await tapAndSettle(tester, destination('Create'));
+    flash.report('Writing 60%', progress: 0.6);
+    await expectStatus('Writing 60%');
+
+    flash.finish();
+    await settle(tester);
+    expect(find.text('Writing 60%'), findsNothing);
     await close(tester);
   });
 

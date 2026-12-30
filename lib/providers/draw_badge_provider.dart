@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/badge_animation/ani_left.dart';
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
@@ -90,12 +92,18 @@ class DrawBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows [badgeData]. An imported emoji can have fewer rows than the badge,
+  /// and is centered like on the badge.
   void updateDrawViewGrid(List<List<bool>> badgeData) {
     _pushToUndoStack();
+    final int top = math.max(0, (rows - badgeData.length) ~/ 2);
     for (int i = 0; i < rows; i++) {
       for (int j = 0; j < cols; j++) {
-        _drawViewGrid[i][j] =
-            (j < badgeData[0].length) ? badgeData[i][j] : false;
+        final int row = i - top;
+        _drawViewGrid[i][j] = row >= 0 &&
+            row < badgeData.length &&
+            j < badgeData[row].length &&
+            badgeData[row][j];
       }
     }
     notifyListeners();

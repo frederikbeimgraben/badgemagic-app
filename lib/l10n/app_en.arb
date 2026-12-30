@@ -392,5 +392,13 @@
     }
   },
   "noBadgeConnectedViaUsb": "No badge connected via USB.",
-  "usbDataTransmissionError": "USB data transmission error."
+  "usbDataTransmissionError": "USB data transmission error.",
+  "noFileSelected": "No file selected",
+  "couldNotImportBadge": "Could not import this file. Please choose a badge file or a GIF.",
+  "emojiImportedSuccessfully": "Emoji imported",
+  "couldNotImportEmoji": "Could not import this file as an emoji.",
+  "couldNotOpenLink": "Could not open the link. Please try again.",
+  "wchispNotFound": "wchisp was not found. Install it, for example with 'cargo install wchisp', and make sure that it is in your PATH.",
+  "usbUdevRulesMissing": "No permission to use USB. Set up the udev rules for the badge.",
+  "flashFailed": "Could not write the firmware. Please try again."
 }

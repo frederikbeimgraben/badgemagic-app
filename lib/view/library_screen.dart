@@ -50,9 +50,13 @@ class _LibraryScreenState extends State<LibraryScreen>
       onTap: (index) => _navigation.open(AppPage.library,
           libraryTab: LibraryTab.values[index]),
       labelColor: colorOnPrimary,
-      unselectedLabelColor: colorOnPrimary,
+      labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+      unselectedLabelColor: colorOnPrimary.withValues(alpha: 0.8),
+      unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal),
       indicatorColor: colorOnPrimary,
-      indicatorSize: TabBarIndicatorSize.tab,
+      // Away from the edge, where it would melt into the white page.
+      indicatorPadding: const EdgeInsets.only(bottom: 6),
+      dividerColor: colorTransparent,
       tabs: [Tab(text: l10n.badges), Tab(text: l10n.myEmojis)],
     );
     return switch (_navigation.libraryTab) {

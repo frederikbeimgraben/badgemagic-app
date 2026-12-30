@@ -6,6 +6,7 @@ import 'package:badgemagic/badge_animation/animation_abstract.dart';
 import 'package:badgemagic/badge_animation/loop/ani_snake.dart';
 import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
 import 'package:badgemagic/badge_effect/invert_led_effect.dart';
+import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
@@ -14,7 +15,6 @@ import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
-import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -102,8 +102,7 @@ void main() {
       provider.setAnimationMode(animation);
       expect(provider.isSpecialAnimationSelected(), isTrue);
 
-      final payload =
-          await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 3);
+      final payload = await provider.generateAnimationUsbPayload(3);
 
       expect(payload![8], 0x25, reason: 'speed 2, mode "animation"');
       final frames = badgeFrames(animation)!;
@@ -193,9 +192,10 @@ void main() {
 
     Future<List<int>> payloadFor(LoopAnimation animation, String? badgeName,
         {required bool isNextGen}) async {
-      final manager = FrameTransferManager((frameWidth) => framesToMessage(
-          badgeFrames(animation)!, Speed.one,
-          frameWidth: frameWidth));
+      final manager = DataTransferManager(Data(messages: [
+        framesToMessage(badgeFrames(animation)!, Speed.one,
+            frameWidth: manufacturerFrameWidth)
+      ]));
       manager.connectedDevice = BleDevice(deviceId: 'id', name: badgeName);
       manager.isNextGenBadge = isNextGen;
       final chunks = await manager.generateDataChunk();
@@ -274,15 +274,13 @@ void main() {
     addTearDown(provider.dispose);
 
     provider.playGif(gif);
-    final payload =
-        await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 8);
+    final payload = await provider.generateAnimationUsbPayload(8);
     expect(payload![8], 0x75, reason: 'speed 7, mode "animation"');
     expect(framesShownByBadge(payload), [...gif, ...gif]);
 
     final feet = animationMap[14]!;
     provider.setAnimationMode(feet);
-    final next =
-        await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 8);
+    final next = await provider.generateAnimationUsbPayload(8);
     expect(framesShownByBadge(next!), badgeFrames(feet));
   });
 

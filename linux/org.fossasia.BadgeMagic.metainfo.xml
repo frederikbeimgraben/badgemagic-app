@@ -31,31 +31,31 @@
 
     <screenshots>
         <screenshot type="default">
-            <caption>Home Screen</caption>
+            <caption>Create a badge</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0001.jpg</image>
         </screenshot>
         <screenshot>
-            <caption>Transfer</caption>
+            <caption>Choose the badges to send to</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0002.jpg</image>
         </screenshot>
         <screenshot>
-            <caption>Animations</caption>
+            <caption>Full-screen scenes</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0003.jpg</image>
         </screenshot>
         <screenshot>
-            <caption>Clipart Drawer</caption>
+            <caption>Draw your own emojis</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0004.jpg</image>
         </screenshot>
         <screenshot>
-            <caption>Menu</caption>
+            <caption>Pick an emoji</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0005.jpg</image>
         </screenshot>
         <screenshot>
-            <caption>Saved Badges</caption>
+            <caption>Library of saved badges</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0006.jpg</image>
         </screenshot>
         <screenshot>
-            <caption>Saved Cliparts</caption>
+            <caption>Your own emojis</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0007.jpg</image>
         </screenshot>
         <screenshot>
@@ -63,7 +63,7 @@
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0008.jpg</image>
         </screenshot>
         <screenshot>
-            <caption>About us</caption>
+            <caption>Fonts and text sizes</caption>
             <image>https://raw.githubusercontent.com/fossasia/badgemagic-app/refs/heads/development/linux/assets/screenshots/cine_0009.jpg</image>
         </screenshot>
     </screenshots>
