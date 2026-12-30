@@ -1,10 +1,13 @@
 name: Delete Screenshots
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [ "development" ]
     types:
       - closed
+
+permissions:
+  contents: write
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -12,22 +15,41 @@ env:
 jobs:
   delete_screenshots:
     name: Delete Screenshots
+    # Pull requests from forks only get a read-only token.
+    # The weekly "Clean PR Screenshots" workflow covers them.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Delete Screenshots
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          
-          git clone --branch=pr-screenshots --depth=1 https://${{ github.repository_owner }}:${{ github.token }}@github.com/${{ github.repository }} pr-screenshots
+
+          repo_url="https://${{ github.repository_owner }}:${{ github.token }}@github.com/${{ github.repository }}"
+
+          # git ls-remote --exit-code returns 2 if the branch does not exist
+          status=0
+          git ls-remote --exit-code --heads "$repo_url" refs/heads/pr-screenshots || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "There is no pr-screenshots branch, so there is nothing to delete."
+            exit 0
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+
+          git clone --branch=pr-screenshots --depth=1 "$repo_url" pr-screenshots
           cd pr-screenshots
 
+          if ! compgen -G "${{ github.event.number }}_*.png" > /dev/null; then
+            echo "There are no screenshots for #${{ github.event.number }}."
+            exit 0
+          fi
           rm -f ${{ github.event.number }}_*.png
 
           # Force push to pr-screenshots branch
           git checkout --orphan temporary
           git add --all .
-          git commit -am "[Auto] Delete screenshots for #${{ github.event.number }} ($(date +%Y-%m-%d.%H:%M:%S))"
+          git commit --allow-empty -m "[Auto] Delete screenshots for #${{ github.event.number }} ($(date +%Y-%m-%d.%H:%M:%S))"
           git branch -D pr-screenshots
           git branch -m pr-screenshots
           git push --force origin pr-screenshots
