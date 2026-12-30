@@ -22,6 +22,8 @@ jobs:
           open_prs=$(gh pr list --state open --json number -q '.[].number')
 
           for file in *.png; do
+            # Without any screenshot, the pattern itself is left
+            [ -e "$file" ] || continue
             pr_num=$(echo "$file" | cut -d'_' -f1)
             if ! echo "$open_prs" | grep -qw "$pr_num"; then
                 rm "$file"
@@ -36,7 +38,7 @@ jobs:
           # Force push to pr-screenshots branch
           git checkout --orphan temporary
           git add --all .
-          git commit -am "[Auto] Clean screenshots ($(date +%Y-%m-%d.%H:%M:%S))"
+          git commit --allow-empty -m "[Auto] Clean screenshots ($(date +%Y-%m-%d.%H:%M:%S))"
           git branch -D pr-screenshots
           git branch -m pr-screenshots
           git push --force origin pr-screenshots
