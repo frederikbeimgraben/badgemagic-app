@@ -67,7 +67,7 @@ void main() {
                   1
           ],
       ];
-      final large = GlyphFitter.stretchToFullHeight(medium);
+      final large = GlyphFitter.stretchToFullHeight(char, medium);
       expect(large, hasLength(11), reason: 'large $char');
       expect(
           litRows(large).length, greaterThanOrEqualTo(litRows(medium).length),
@@ -81,24 +81,60 @@ void main() {
     }
   });
 
-  group('cropToBadge', () {
-    List<List<bool>> glyph(int top, int bottom) =>
-        List.generate(33, (row) => [row >= top && row <= bottom]);
+  test('Large descender letters stay close to the other letters', () async {
+    final n = litRows(await render('n', BadgeTextSize.large));
+    for (final letter in ['g', 'p', 'q', 'y']) {
+      final rows = litRows(await render(letter, BadgeTextSize.large));
+      expect(n.first - rows.first, 1, reason: letter);
+      expect(rows.last, 10, reason: letter);
+    }
+  });
 
-    List<List<bool>>? crop(List<List<bool>> pixels) =>
-        GlyphFitter.cropToBadge(pixels, baseline: 21, targetBaseline: 10);
+  group('cropToBadge', () {
+    // A drawing whose last row before the empty line is on the baseline.
+    List<List<bool>> glyph(List<String> above,
+        [List<String> below = const []]) {
+      const baseline = 21;
+      final width = above.first.length;
+      final rows = List.generate(33, (_) => List.filled(width, false));
+      final drawing = [...above, ...below];
+      for (int i = 0; i < drawing.length; i++) {
+        rows[baseline - above.length + 1 + i] = [
+          for (final pixel in drawing[i].split('')) pixel == '#',
+        ];
+      }
+      return rows;
+    }
+
+    List<String> crop(List<List<bool>> pixels) => [
+          for (final row in GlyphFitter.cropToBadge(pixels,
+              baseline: 21, targetBaseline: 10))
+            row.map((lit) => lit ? '#' : '.').join(),
+        ];
 
     test('puts the baseline on the target row', () {
-      expect(litRows(crop(glyph(15, 21))!), [4, 5, 6, 7, 8, 9, 10]);
+      expect(crop(glyph(['###', '#.#', '###'])),
+          [...List.filled(8, '...'), '###', '#.#', '###']);
     });
 
     test('moves a descender up instead of cutting it off', () {
-      expect(litRows(crop(glyph(15, 23))!), hasLength(9));
+      expect(crop(glyph(['###', '#.#', '###'], ['#..', '#..'])),
+          [...List.filled(6, '...'), '###', '#.#', '###', '#..', '#..']);
     });
 
-    test('rejects glyphs that do not fit', () {
-      expect(crop(glyph(10, 21)), isNull);
-      expect(crop(glyph(15, 24)), isNull);
+    test('shortens a long descender but keeps the bowl', () {
+      expect(crop(glyph(['###', '#.#', '###'], ['#..', '#..', '#..', '#..'])),
+          [...List.filled(6, '...'), '###', '#.#', '###', '#..', '#..']);
+    });
+
+    test('removes repeated rows from a glyph that is too tall', () {
+      final result =
+          crop(glyph(['#.#', '...', '###', ...List.filled(11, '#.#'), '###']));
+      expect(result, ['#.#', '...', '###', ...List.filled(7, '#.#'), '###']);
+    });
+
+    test('keeps a space empty', () {
+      expect(crop(glyph(['...'])), List.filled(11, '...'));
     });
   });
 

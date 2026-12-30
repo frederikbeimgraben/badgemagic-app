@@ -54,20 +54,23 @@ class TextSizeMenu extends StatelessWidget {
       ],
       builder: (context, controller, child) => Tooltip(
         message: l10n.textSize,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.medium.r),
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            controller.isOpen ? controller.close() : controller.open();
-          },
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
-            child: Icon(
-              Icons.format_size,
-              size: 20,
-              color: fontProvider.textSize == BadgeTextSize.medium
-                  ? mdGrey400
-                  : colorPrimary,
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.medium.r),
+            onTap: () {
+              FocusScope.of(context).unfocus();
+              controller.isOpen ? controller.close() : controller.open();
+            },
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
+              child: Icon(
+                Icons.format_size,
+                size: 20,
+                color: fontProvider.textSize == BadgeTextSize.medium
+                    ? mdGrey400
+                    : colorPrimary,
+              ),
             ),
           ),
         ),
@@ -81,25 +84,27 @@ class TextSizeMenu extends StatelessWidget {
     BadgeTextSize size,
   ) {
     final selected = fontProvider.textSize == size;
-    return MenuItemButton(
-      onPressed: () {
-        fontProvider.changeTextSize(size);
-        onChanged();
-      },
-      trailingIcon: selected
-          ? Icon(Icons.check, size: 18, color: colorPrimary)
-          : const SizedBox(width: 18),
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 4.h),
-        child: Text(
-          _label(l10n, size),
-          style: TextStyle(
-            fontSize: 14,
-            color: selected ? colorPrimary : colorTextStrong,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+    return Semantics(
+        selected: selected,
+        child: MenuItemButton(
+          onPressed: () {
+            fontProvider.changeTextSize(size);
+            onChanged();
+          },
+          trailingIcon: selected
+              ? Icon(Icons.check, size: 18, color: colorPrimary)
+              : const SizedBox(width: 18),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 4.h),
+            child: Text(
+              _label(l10n, size),
+              style: TextStyle(
+                fontSize: 14,
+                color: selected ? colorPrimary : colorTextStrong,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }

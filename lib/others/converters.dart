@@ -91,7 +91,7 @@ class Converters {
     return switch (size) {
       BadgeTextSize.small => SmallBadgeFont.glyph(char) ?? medium,
       BadgeTextSize.medium => medium,
-      BadgeTextSize.large => GlyphFitter.stretchToFullHeight(medium),
+      BadgeTextSize.large => GlyphFitter.stretchToFullHeight(char, medium),
     };
   }
 
@@ -106,22 +106,17 @@ class Converters {
     // Render with spare rows, then choose the rows that show the whole glyph.
     const rows = GlyphFitter.badgeRows * 3;
     const baseline = GlyphFitter.badgeRows * 2;
-    for (double fontSize = style.fontSize!; fontSize >= 1; fontSize--) {
-      final matrixData = await renderTextToMatrix(
-          char, style.copyWith(fontSize: fontSize),
-          rows: rows,
-          baseline: baseline,
-          maxCols: 24,
-          inkThreshold: size.inkThreshold,
-          hasDescender: false);
-      final glyph = GlyphFitter.cropToBadge(
-        matrixData['matrix'],
-        baseline: baseline - 1,
-        targetBaseline: (GlyphFitter.badgeRows + size.capHeight) ~/ 2 - 1,
-      );
-      if (glyph != null) return glyph;
-    }
-    return List.generate(GlyphFitter.badgeRows, (_) => [false]);
+    final matrixData = await renderTextToMatrix(char, style,
+        rows: rows,
+        baseline: baseline,
+        maxCols: 24,
+        inkThreshold: size.inkThreshold,
+        hasDescender: false);
+    return GlyphFitter.cropToBadge(
+      matrixData['matrix'],
+      baseline: baseline - 1,
+      targetBaseline: (GlyphFitter.badgeRows + size.capHeight) ~/ 2 - 1,
+    );
   }
 
   Future<Map<String, dynamic>> renderTextToMatrix(

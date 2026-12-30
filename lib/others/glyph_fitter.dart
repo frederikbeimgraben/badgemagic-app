@@ -4,6 +4,12 @@ import 'dart:math' as math;
 class GlyphFitter {
   static const int badgeRows = 11;
 
+  static const String _descenderLetters = 'gpqyýÿ';
+
+  /// Rows of a descender letter when it is large. The bowl gets a row more and
+  /// the descender a row less, which keeps it close to the other letters.
+  static const List<int> _descenderRows = [0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 10];
+
   static const int _capTop = 1;
   static const int _capBottom = 9;
 
@@ -15,7 +21,11 @@ class GlyphFitter {
 
   /// Stretches a glyph of the default font, whose capital letters cover the
   /// rows 1 to 9, to the full height of the badge.
-  static List<List<bool>> stretchToFullHeight(List<List<bool>> glyph) {
+  static List<List<bool>> stretchToFullHeight(
+      String char, List<List<bool>> glyph) {
+    if (_descenderLetters.contains(char)) {
+      return [for (final row in _descenderRows) glyph[row]];
+    }
     final firstInk = glyph.indexWhere((row) => row.contains(true));
     if (firstInk == -1) return glyph;
     final lastInk = glyph.lastIndexWhere((row) => row.contains(true));
@@ -45,21 +55,58 @@ class GlyphFitter {
   /// Cuts the rows of the badge out of a taller [glyph].
   ///
   /// The row [baseline] ends up in the row [targetBaseline]. A glyph with a
-  /// long descender moves up a little so that it is not cut off. Returns null
-  /// if the glyph is too tall for that.
-  static List<List<bool>>? cropToBadge(
+  /// long descender moves up a little. If a glyph is still too tall, it loses
+  /// the rows that differ least from a neighbor, so that it keeps its width
+  /// and stroke weight.
+  static List<List<bool>> cropToBadge(
     List<List<bool>> glyph, {
     required int baseline,
     required int targetBaseline,
   }) {
-    final firstInk = glyph.indexWhere((row) => row.contains(true));
-    final lastInk = glyph.lastIndexWhere((row) => row.contains(true));
+    final blank = List.filled(glyph.first.length, false);
+    final rows = [...glyph];
 
+    int lastInk() => rows.lastIndexWhere((row) => row.contains(true));
     final unshifted = baseline - targetBaseline;
-    final top = math.max(unshifted, lastInk - badgeRows + 1);
-    final isTooTall = firstInk != -1 && firstInk < top;
-    if (isTooTall || top - unshifted > _maxShift) return null;
-    return glyph.sublist(top, top + badgeRows);
+    final lowest = unshifted + _maxShift + badgeRows - 1;
+    while (lastInk() > lowest) {
+      rows.removeAt(_mostRedundantRow(rows, baseline + 1, lastInk()));
+      rows.add(blank);
+    }
+
+    final top = math.max(unshifted, lastInk() - badgeRows + 1);
+    int firstInk() => rows.indexWhere((row) => row.contains(true));
+    while (firstInk() != -1 && firstInk() < top) {
+      rows.removeAt(_mostRedundantRow(rows, firstInk(), baseline));
+      rows.insert(0, blank);
+    }
+    return rows.sublist(top, top + badgeRows);
+  }
+
+  /// The row from [first] to [last] that differs least from a neighbor. If
+  /// several do, the one closest to the middle.
+  static int _mostRedundantRow(List<List<bool>> rows, int first, int last) {
+    int difference(int a, int b) {
+      if (a < first || b > last) return rows[first].length + 1;
+      int count = 0;
+      for (int column = 0; column < rows[a].length; column++) {
+        if (rows[a][column] != rows[b][column]) count++;
+      }
+      return count;
+    }
+
+    int cost(int row) =>
+        math.min(difference(row - 1, row), difference(row, row + 1));
+    int distance(int row) => (2 * row - first - last).abs();
+
+    int best = first;
+    for (int row = first + 1; row <= last; row++) {
+      final order = cost(row).compareTo(cost(best));
+      if (order < 0 || (order == 0 && distance(row) < distance(best))) {
+        best = row;
+      }
+    }
+    return best;
   }
 
   static int _rowToRepeat(List<List<bool>> glyph, int preferred) {
