@@ -4,9 +4,6 @@ import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
 class DigitalRainAnimation extends LoopAnimation {
   static const int _columnSpacing = 2;
 
-  @override
-  String get label => 'Digital Rain';
-
   /// Also the number of rows after which a stream starts again, so that every
   /// stream is back at its start when the animation repeats.
   @override

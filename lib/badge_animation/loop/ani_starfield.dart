@@ -12,9 +12,6 @@ class StarfieldAnimation extends LoopAnimation {
   static const double _startStep = 0.5698403;
 
   @override
-  String get label => 'Starfield';
-
-  @override
   int get frameCount => 16;
 
   @override

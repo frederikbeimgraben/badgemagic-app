@@ -15,9 +15,6 @@ class HeartbeatAnimation extends LoopAnimation {
   static const int _gap = 7;
 
   @override
-  String get label => 'Heartbeat';
-
-  @override
   int get frameCount => 22;
 
   @override

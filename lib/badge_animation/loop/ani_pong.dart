@@ -6,9 +6,6 @@ class PongAnimation extends LoopAnimation {
   static const int _paddleHeight = 5;
 
   @override
-  String get label => 'Pong';
-
-  @override
   int get frameCount => 26;
 
   /// Moves from 0 to 1 and back while [phase] grows by 1.

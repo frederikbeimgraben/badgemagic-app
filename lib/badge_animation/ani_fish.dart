@@ -1,44 +1,6 @@
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
 
 class FishAnimation extends BadgeAnimation {
-  List<List<List<bool>>> transferFrames() {
-    List<List<List<bool>>> frames = [];
-    for (int animationIndex = 0; animationIndex < 8; animationIndex++) {
-      List<List<bool>> canvas =
-          List.generate(badgeHeight, (_) => List.filled(badgeWidth, false));
-      int phase = animationIndex;
-      int gap = phase <= (gapMax - gapMin)
-          ? gapMax - phase
-          : gapMin + (phase - (gapMax - gapMin));
-      int centerX = (badgeWidth - (2 * fishWidth + gap)) ~/ 2;
-      int leftFishX = centerX;
-      int rightFishX = leftFishX + fishWidth + gap;
-      int fishY = 0;
-      _drawFish(canvas, fishY, leftFishX, flip: false);
-      _drawFish(canvas, fishY, rightFishX, flip: true);
-      int baseKissY = fishY + fishHeight ~/ 2;
-      int centerXWhenKissing = (badgeWidth - (2 * fishWidth + gapMin)) ~/ 2;
-      int kissX = centerXWhenKissing + fishWidth;
-      bool hasKissed = phase >= (gapMax - gapMin);
-      if (gap == gapMin) {
-        _draw2x2Block(canvas, baseKissY, kissX);
-      } else if (hasKissed && gap > gapMin) {
-        int upwardOffset = ((gap - gapMin) * 3) ~/ (gapMax - gapMin);
-        int upwardKissY = baseKissY - upwardOffset;
-        int downwardKissY = baseKissY + upwardOffset;
-        if (upwardOffset < 2) {
-          _draw2x2Block(canvas, upwardKissY, kissX);
-          _draw2x2Block(canvas, downwardKissY, kissX);
-        } else {
-          _drawSparkleEffect(canvas, upwardKissY, kissX, animationIndex);
-          _drawSparkleEffect(canvas, downwardKissY, kissX, animationIndex);
-        }
-      }
-      frames.add(canvas);
-    }
-    return frames;
-  }
-
   static const int badgeHeight = 11;
   static const int badgeWidth = 44;
   static const int fishHeight = 11;

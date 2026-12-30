@@ -255,9 +255,7 @@ class ImageUtils {
     if (maxCol < minCol) return;
 
     final int contentWidth = maxCol - minCol + 1;
-    final int widthMod = width % 8;
-    final int rOff = widthMod == 0 ? 0 : (8 - widthMod) ~/ 2;
-    final int shift = (width - contentWidth) ~/ 2 - rOff - minCol;
+    final int shift = (width - contentWidth) ~/ 2 - minCol;
     if (shift == 0) return;
 
     for (int f = 0; f < frames.length; f++) {

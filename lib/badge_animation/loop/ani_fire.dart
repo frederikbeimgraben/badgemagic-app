@@ -7,9 +7,6 @@ class FireAnimation extends LoopAnimation {
   static const int _sparkCount = 7;
 
   @override
-  String get label => 'Fire';
-
-  @override
   int get frameCount => 16;
 
   @override

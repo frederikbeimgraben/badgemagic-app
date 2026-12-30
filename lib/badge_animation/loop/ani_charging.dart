@@ -17,9 +17,6 @@ class ChargingAnimation extends LoopAnimation {
     '.##....',
   ];
 
-  @override
-  String get label => 'Charging';
-
   /// One frame for each charge from empty to full, then the full battery
   /// blinks twice.
   @override

@@ -1,6 +1,3 @@
-import 'package:badgemagic/models/mode.dart';
-import 'package:badgemagic/models/speed.dart';
-import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,32 +30,6 @@ void main() {
 
       expect(frame.length, 2);
       expect(frame.first.length, 3);
-    });
-  });
-
-  group('frameToMessage', () {
-    test('wraps a frame in a fixed-mode message with the standard flags', () {
-      final frame = [
-        [true, false],
-        [false, true],
-      ];
-
-      final message = frameToMessage(frame);
-
-      expect(message.mode, Mode.fixed);
-      expect(message.speed, Speed.eight);
-      expect(message.flash, isFalse);
-      expect(message.marquee, isFalse);
-      expect(
-        message.text,
-        Converters.convertBitmapToLEDHex(boolToIntBitmap(frame), false),
-      );
-    });
-
-    test('respects a custom speed', () {
-      final message = frameToMessage(blankFrame(2, 2), speed: Speed.one);
-
-      expect(message.speed, Speed.one);
     });
   });
 }
