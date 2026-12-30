@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/badge_emojis.dart';
 import 'package:badgemagic/others/badge_text_size.dart';
+import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/emoji_input_formatter.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
@@ -212,11 +213,10 @@ class BadgeTextInputField extends StatelessWidget {
                   int itemWidth = 8;
                   int itemLen = 1;
 
-                  if (currentFrame[i] == '<' &&
-                      i + 5 < currentFrame.length &&
-                      currentFrame[i + 5] == '>') {
+                  if (Converters.placeholder.matchAsPrefix(currentFrame, i)
+                      case final match?) {
                     itemWidth = 12;
-                    itemLen = 6;
+                    itemLen = match.end - match.start;
                   } else if (currentFrame[i] == '[' &&
                       i + 3 < currentFrame.length &&
                       currentFrame[i + 3] == ']') {

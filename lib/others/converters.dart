@@ -29,8 +29,8 @@ class Converters {
 
   static final Map<String, List<List<bool>>> _characterCache = {};
 
-  /// A clipart in the message text, such as `<<07>>`.
-  static final RegExp _placeholder = RegExp(r'<<(\d\d)>>');
+  /// A clipart in the message text, such as `<<07>>` or `<<100>>`.
+  static final RegExp placeholder = RegExp(r'<<(\d{2,})>>');
 
   List<List<int>> _buildClipartMatrix(List<List<int>> imageData) {
     imageData = ClipartImageProcessor.normalizeClipartHeight(imageData);
@@ -270,13 +270,13 @@ class Converters {
       String currentText = '';
       int i = 0;
       while (i < text.length) {
-        if (_placeholder.matchAsPrefix(text, i) case final match?) {
+        if (placeholder.matchAsPrefix(text, i) case final match?) {
           if (currentText.isNotEmpty) {
             segments.add({'type': 'text', 'content': currentText});
             currentText = '';
           }
           segments.add({'type': 'image', 'index': int.parse(match.group(1)!)});
-          i += 6;
+          i = match.end;
         } else if (BadgeEmojis.matchAt(text, i) case final match?) {
           if (currentText.isNotEmpty) {
             segments.add({'type': 'text', 'content': currentText});
@@ -332,12 +332,9 @@ class Converters {
           final imageData = await _loadSegmentImage(segment);
           final clipartMatrix = _buildClipartMatrix(imageData);
           if (clipartMatrix.isEmpty) continue;
-          final usedWidth = combinedMatrix[0].length - frameStartCol;
-          if (hasFrameBreak &&
-              usedWidth > 0 &&
-              usedWidth + clipartMatrix[0].length > 44) {
-            _padMatrixToNextFrame(combinedMatrix);
-            frameStartCol = combinedMatrix[0].length;
+          if (hasFrameBreak) {
+            frameStartCol = _makeRoomInFrame(
+                combinedMatrix, frameStartCol, clipartMatrix[0].length);
           }
           for (int row = 0; row < 11; row++) {
             combinedMatrix[row].addAll(clipartMatrix[row].map((v) => v == 1));
@@ -400,6 +397,27 @@ class Converters {
     return hexStrings;
   }
 
+  /// Starts a new frame if an image of [width] columns does not fit in the
+  /// current one, and returns the column where its frame starts.
+  int _makeRoomInFrame(
+      List<List<bool>> combinedMatrix, int frameStartCol, int width) {
+    final int end = combinedMatrix[0].length;
+    if (end == frameStartCol || end - frameStartCol + width <= 44) {
+      return frameStartCol;
+    }
+    final isBlank = combinedMatrix
+        .every((row) => !row.sublist(frameStartCol, end).contains(true));
+    if (isBlank) {
+      // Drop leading spaces instead of showing an empty frame.
+      for (final row in combinedMatrix) {
+        row.length = frameStartCol;
+      }
+      return frameStartCol;
+    }
+    _padMatrixToNextFrame(combinedMatrix);
+    return combinedMatrix[0].length;
+  }
+
   void _padMatrixToNextFrame(
     List<List<bool>> combinedMatrix, {
     int badgeScreenWidth = 48,
@@ -432,13 +450,13 @@ class Converters {
 
     int i = 0;
     while (i < text.length) {
-      if (_placeholder.matchAsPrefix(text, i) case final match?) {
+      if (placeholder.matchAsPrefix(text, i) case final match?) {
         if (currentText.isNotEmpty) {
           segments.add({'type': 'text', 'content': currentText});
           currentText = '';
         }
         segments.add({'type': 'image', 'index': int.parse(match.group(1)!)});
-        i += 6;
+        i = match.end;
       } else if (BadgeEmojis.matchAt(text, i) case final match?) {
         if (currentText.isNotEmpty) {
           segments.add({'type': 'text', 'content': currentText});
@@ -493,12 +511,9 @@ class Converters {
         final imageData = await _loadSegmentImage(segment);
         final clipartMatrix = _buildClipartMatrix(imageData);
         if (clipartMatrix.isEmpty) continue;
-        final usedWidth = combinedMatrix[0].length - frameStartCol;
-        if (hasFrameBreak &&
-            usedWidth > 0 &&
-            usedWidth + clipartMatrix[0].length > 44) {
-          _padMatrixToNextFrame(combinedMatrix);
-          frameStartCol = combinedMatrix[0].length;
+        if (hasFrameBreak) {
+          frameStartCol = _makeRoomInFrame(
+              combinedMatrix, frameStartCol, clipartMatrix[0].length);
         }
         for (int row = 0; row < 11; row++) {
           combinedMatrix[row].addAll(clipartMatrix[row].map((v) => v == 1));

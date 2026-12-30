@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:badgemagic/others/badge_emojis.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/emoji_input_formatter.dart';
+import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 
 void main() {
   final drawings = [...BadgeEmojis.smileys, ...BadgeEmojis.objects];
@@ -107,6 +109,22 @@ void main() {
           await converters.messageTohex('😀😀😀|😀|', false));
       // Without frames, the message scrolls and is not split.
       expect(await converters.messageTohex('😀😀😀😀', false), hasLength(7));
+    });
+
+    test('sends cliparts with three-digit numbers', () async {
+      final images = GetIt.instance<InlineImageProvider>()
+        ..vectors = List.filled(101, 'assets/vectors/clip_thumb_up.SVG');
+      addTearDown(() => images.vectors = []);
+      expect(await Converters().messageTohex('A<<100>>', false),
+          await Converters().messageTohex('A👍', false));
+    });
+
+    test('shows no empty frame before a wide clipart', () async {
+      final images = GetIt.instance<InlineImageProvider>()
+        ..vectors = ['assets/vectors/clip_mix1.SVG'];
+      addTearDown(() => images.vectors = []);
+      expect(await Converters().messageTohex('Hi |     <<00>>', false),
+          await Converters().messageTohex('Hi |<<00>>', false));
     });
 
     test('accepts emojis between angle brackets', () async {
