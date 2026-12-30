@@ -20,6 +20,7 @@ import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
 import 'package:badgemagic/view/widgets/speed_dial.dart';
+import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -187,7 +188,7 @@ void main() {
         await tester.tap(find
             .descendant(
                 of: find.byType(BadgeClipartPicker),
-                matching: find.byType(Image))
+                matching: find.byType(LedImage))
             .first);
         await settle(tester);
         expect(editor.text, contains('<<'));
@@ -257,7 +258,7 @@ void main() {
     await pumpHome(tester);
     await openPicker(tester);
     final tiles = find.descendant(
-        of: find.byType(BadgeClipartPicker), matching: find.byType(Image));
+        of: find.byType(BadgeClipartPicker), matching: find.byType(LedImage));
     await tester.tap(tiles.at(0));
     await tester.tap(tiles.at(1));
     await settle(tester);
@@ -277,6 +278,9 @@ void main() {
     await tester.tap(emoji);
     await settle(tester);
     expect(images.getController().text, '😀😀');
+    final field = find.byType(BadgeTextInputField);
+    expect(find.descendant(of: field, matching: find.byType(LedImage)),
+        findsNWidgets(2));
     expect(find.byType(BadgeClipartPicker), findsOneWidget);
 
     // A typed emoji sends the same LEDs as the clipart it stands for.

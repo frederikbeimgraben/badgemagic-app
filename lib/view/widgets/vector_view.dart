@@ -204,34 +204,27 @@ class _VectorGridViewState extends State<VectorGridView> {
 
             final imageKey = keys[index - 1];
 
-            if (imageKey is BadgeEmoji) {
-              return _PickerTile(
-                isSelected: _selectedEmojis.contains(imageKey),
-                onTap: () =>
-                    widget.editor.insertText(imageKey.characters.first),
-                child: Semantics(
-                  label: imageKey.characters.first,
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _LedPainter(imageKey.rows!),
-                  ),
-                ),
-              );
-            }
+            final emoji = imageKey is BadgeEmoji ? imageKey : null;
+            final leds = switch (imageKey) {
+              BadgeEmoji() => imageKey.matrix,
+              int() => inlineImageProvider.vectorMatrices[imageKey],
+              _ => inlineImageProvider.clipartsCache[imageKey[0]],
+            };
 
-            final imageBytes = inlineImageProvider.imageCache[imageKey];
-
-            if (imageBytes == null) {
+            if (leds == null) {
               return const SizedBox.shrink();
             }
 
             return _PickerTile(
-              isSelected: _selectedIndices.contains(_indexForKey(imageKey)),
-              onTap: () => widget.editor.insertInlineImage(imageKey),
-              child: Image.memory(
-                imageBytes,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.none,
+              isSelected: emoji != null
+                  ? _selectedEmojis.contains(emoji)
+                  : _selectedIndices.contains(_indexForKey(imageKey)),
+              onTap: () => emoji != null
+                  ? widget.editor.insertText(emoji.characters.first)
+                  : widget.editor.insertInlineImage(imageKey),
+              child: Semantics(
+                label: emoji?.characters.first,
+                child: LedImage(leds),
               ),
             );
           },
@@ -275,22 +268,43 @@ class _PickerTile extends StatelessWidget {
   }
 }
 
-/// Draws the rows of a [BadgeEmoji], centered and as large as they fit.
-class _LedPainter extends CustomPainter {
-  final List<String> rows;
+/// Shows a drawing the way the badge does, with the same LED size for every
+/// drawing that is not wider than [_minColumns].
+class LedImage extends StatelessWidget {
+  final List<List<int>> leds;
 
-  const _LedPainter(this.rows);
+  const LedImage(this.leds, {super.key});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.infinite,
+        painter: _LedPainter(leds, MediaQuery.devicePixelRatioOf(context)),
+      );
+}
+
+class _LedPainter extends CustomPainter {
+  static const int _minColumns = 13;
+
+  final List<List<int>> leds;
+  final double devicePixelRatio;
+
+  const _LedPainter(this.leds, this.devicePixelRatio);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final columns = rows.first.length;
-    final cell = size.shortestSide / math.max(columns, rows.length);
-    final left = (size.width - columns * cell) / 2;
-    final top = (size.height - rows.length * cell) / 2;
+    final columns = leds.first.length;
+    double snap(double length) =>
+        (length * devicePixelRatio).floorToDouble() / devicePixelRatio;
+
+    // Whole device pixels keep all LEDs the same size.
+    final fitted = size.shortestSide / math.max(columns, _minColumns);
+    final cell = math.max(snap(fitted), 1 / devicePixelRatio);
+    final left = snap((size.width - columns * cell) / 2);
+    final top = snap((size.height - leds.length * cell) / 2);
     final path = Path();
-    for (int y = 0; y < rows.length; y++) {
+    for (int y = 0; y < leds.length; y++) {
       for (int x = 0; x < columns; x++) {
-        if (rows[y][x] != '#') continue;
+        if (leds[y][x] == 0) continue;
         path.addRect(
             Rect.fromLTWH(left + x * cell, top + y * cell, cell, cell));
       }
@@ -304,5 +318,7 @@ class _LedPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LedPainter oldDelegate) => oldDelegate.rows != rows;
+  bool shouldRepaint(_LedPainter oldDelegate) =>
+      oldDelegate.leds != leds ||
+      oldDelegate.devicePixelRatio != devicePixelRatio;
 }

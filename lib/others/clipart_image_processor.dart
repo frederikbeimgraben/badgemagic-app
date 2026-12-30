@@ -44,6 +44,15 @@ class ClipartImageProcessor {
     return image.sublist(0, _badgeRows);
   }
 
+  /// Repeats every pixel [factor] times in both directions, so that the image
+  /// stays sharp when it is scaled for display.
+  static List<List<int>> enlarge(List<List<int>> image, int factor) => [
+        for (final row in image)
+          ...List.filled(factor, [
+            for (final pixel in row) ...List.filled(factor, pixel),
+          ]),
+      ];
+
   static List<List<int>> addClipartSideMargins(List<List<int>> image) {
     if (image.isEmpty) return image;
     return [

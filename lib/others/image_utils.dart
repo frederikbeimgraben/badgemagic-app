@@ -138,14 +138,6 @@ class ImageUtils {
     return recorder.endRecording().toImage(target, target);
   }
 
-  Future<ui.Image> generateImageView(String asset) async {
-    await _loadSVG(asset);
-    ui.Image image =
-        await picture.toImage(originalWidth.toInt(), originalHeight.toInt());
-    final ui.Image content = await _trimToContent(image);
-    return _fitInSquare(content, 30);
-  }
-
   Future<ui.Image> _normalizeForBadge(ui.Image inputImage, int rows,
       {required bool fillHeight, int? maxWidth}) async {
     final ui.Image content = await _trimToContent(inputImage);
