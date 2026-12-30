@@ -81,7 +81,7 @@ The project is based on the work of [Nilhcem](https://github.com/Nilhcem) and ha
 4. **Import/Export**: Share badges between devices
 
 ### Bluetooth Transfer
-1. **Device Discovery**: Automatic scanning for compatible LED badges
+1. **Device Discovery**: Scan for compatible LED badges nearby and choose one or more to send to
 2. **Connection**: Secure Bluetooth Low Energy connection
 3. **Transfer**: Send your badge data to the physical device
 4. **Settings**: Configure scan preferences and device aliases

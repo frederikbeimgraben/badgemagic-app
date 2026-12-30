@@ -134,12 +134,7 @@ class WriteState extends NormalBleState {
       );
     } catch (e) {
       logger.e("Transfer failed: $e");
-      if (!cancellation.isCancelled) {
-        bleDialogController.update(
-          BleDialogStatus.error,
-          l10n.transferFailed,
-        );
-      }
+      // The CompletedState reports the error, other badges may still follow.
       rethrow;
     } finally {
       progressTimer.cancel();
