@@ -30,6 +30,15 @@ import 'package:badgemagic/badge_animation/ani_emergency.dart';
 import 'package:badgemagic/badge_animation/ani_beating_hearts.dart';
 import 'package:badgemagic/badge_animation/ani_fireworks.dart';
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
+import 'package:badgemagic/badge_animation/loop/ani_charging.dart';
+import 'package:badgemagic/badge_animation/loop/ani_digital_rain.dart';
+import 'package:badgemagic/badge_animation/loop/ani_dna.dart';
+import 'package:badgemagic/badge_animation/loop/ani_fire.dart';
+import 'package:badgemagic/badge_animation/loop/ani_heartbeat.dart';
+import 'package:badgemagic/badge_animation/loop/ani_pong.dart';
+import 'package:badgemagic/badge_animation/loop/ani_snake.dart';
+import 'package:badgemagic/badge_animation/loop/ani_starfield.dart';
+import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
 import 'package:badgemagic/badge_effect/badge_effect_abstract.dart';
 import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/badge_effect/invert_led_effect.dart';
@@ -40,8 +49,10 @@ import 'package:badgemagic/badge_animation/ani_equalizer.dart';
 import 'package:badgemagic/badge_animation/ani_cycle.dart';
 import 'package:universal_ble/universal_ble.dart';
 import 'package:badgemagic/models/mode.dart';
+import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/badge_animation/ani_gif.dart';
 import 'package:badgemagic/others/custom_transfers/gif_transfer.dart';
+import 'package:badgemagic/others/custom_transfers/loop_transfer.dart';
 
 Map<int, BadgeAnimation?> animationMap = {
   0: LeftAnimation(),
@@ -66,6 +77,14 @@ Map<int, BadgeAnimation?> animationMap = {
   19: FireworksAnimation(),
   20: EqualizerAnimation(),
   21: CycleAnimation(),
+  22: HeartbeatAnimation(),
+  23: StarfieldAnimation(),
+  24: FireAnimation(),
+  25: DnaAnimation(),
+  26: SnakeAnimation(),
+  27: PongAnimation(),
+  28: DigitalRainAnimation(),
+  29: ChargingAnimation(),
 };
 
 Map<int, BadgeEffect> effectMap = {
@@ -80,6 +99,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
   bool _disposed = false;
   int _animationIndex = 0;
   int _animationSpeed = aniSpeedStrategy(0);
+  int _speedLevel = 1;
   Timer? _timer;
 
   List<List<bool>> _paintGrid =
@@ -114,6 +134,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
   List<List<bool>> getPaintGrid() => _paintGrid;
 
   bool isSpecialAnimationSelected() {
+    if (_currentAnimation is LoopAnimation) return true;
     int idx = getAnimationIndex() ?? 0;
     return [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].contains(idx);
   }
@@ -123,6 +144,9 @@ class AnimationBadgeProvider extends ChangeNotifier {
   }
 
   void calculateDuration(int speed) {
+    final bool isLoopSpeedChanged =
+        speed != _speedLevel && _currentAnimation is LoopAnimation;
+    _speedLevel = speed;
     int idx = getAnimationIndex() ?? 0;
     int newSpeed;
     if (idx == 9 ||
@@ -137,7 +161,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
       const int minSpeed = 25000;
       newSpeed = originalBase - ((speed - 1) * (originalBase - minSpeed) ~/ 8);
     }
-    if (newSpeed != _animationSpeed) {
+    if (newSpeed != _animationSpeed || isLoopSpeedChanged) {
       _animationSpeed = newSpeed;
       _timer?.cancel();
       startTimer();
@@ -226,8 +250,10 @@ class AnimationBadgeProvider extends ChangeNotifier {
   }
 
   void startTimer() {
-    _timer =
-        Timer.periodic(Duration(microseconds: _animationSpeed), (Timer timer) {
+    final Duration frameDuration = _currentAnimation is LoopAnimation
+        ? LoopAnimation.frameDuration(_speedLevel)
+        : Duration(microseconds: _animationSpeed);
+    _timer = Timer.periodic(frameDuration, (Timer timer) {
       renderGrid(getNewGrid());
       if (_currentAnimation is CupidAnimation) {
         int frameLimit =
@@ -430,6 +456,12 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
     if (isGifActive) {
       await customTransferGifAnimation(sink, _gifFrames!, selectedSpeed);
+      return null;
+    }
+    final BadgeAnimation animation = _currentAnimation;
+    if (animation is LoopAnimation) {
+      await customTransferLoopAnimation(
+          animation, sink, speedMap[selectedSpeed] ?? Speed.one);
       return null;
     }
     final int aniIndex = getAnimationIndex() ?? 0;
@@ -725,6 +757,14 @@ class AnimationBadgeProvider extends ChangeNotifier {
     if (isGifActive && _gifFrames != null) {
       await transferGifAnimation(badgeData, _gifFrames!, speedLevel,
           sink: capture, skipAdapterCheck: true);
+      return payload;
+    }
+
+    final BadgeAnimation animation = _currentAnimation;
+    if (animation is LoopAnimation) {
+      await customTransferLoopAnimation(
+          animation, capture, speedMap[speedLevel] ?? Speed.one,
+          skipAdapterCheck: true);
       return payload;
     }
 

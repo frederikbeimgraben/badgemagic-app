@@ -10,6 +10,7 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
+import 'package:badgemagic/view/widgets/loop_animation_items.dart';
 import 'package:badgemagic/view/widgets/special_animation_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -208,6 +209,14 @@ class _GifAnimationGridViewState extends State<GifAnimationGridView> {
         label: l10n.equalizer,
         index: 20
       ),
+      for (final item in loopAnimationItems(l10n))
+        (
+          isGif: false,
+          path: null,
+          icon: item.icon,
+          label: item.label,
+          index: item.index
+        ),
     ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
 
     return Consumer<AnimationBadgeProvider>(
