@@ -77,6 +77,18 @@ void main() {
       expect(value.selection.baseOffset, 'a b'.length);
       expect(warnings, 1);
     });
+
+    test('keeps letters that are followed by a joiner', () {
+      expect(type('\u06cc\u200c\u062e').text, '\u06cc \u062e');
+      expect(type('a\ufe0fb').text, 'a b');
+    });
+
+    test('drops half an emoji without a warning', () {
+      final value = type('A\ud83dB');
+      expect(value.text, 'AB');
+      expect(value.selection.baseOffset, 2);
+      expect(warnings, 0);
+    });
   });
 
   group('Converters', () {

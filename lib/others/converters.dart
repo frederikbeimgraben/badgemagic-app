@@ -39,7 +39,7 @@ class Converters {
       Map<String, dynamic> segment) async {
     final BadgeEmoji? emoji = segment['emoji'];
     if (emoji != null) {
-      return emoji.matrix ??
+      return controllerData.ledsOf(emoji) ??
           await imageUtils.generateLedHexMatrix(emoji.asset!);
     }
 

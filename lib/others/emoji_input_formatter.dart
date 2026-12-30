@@ -12,27 +12,41 @@ class EmojiInputFormatter extends TextInputFormatter {
 
   EmojiInputFormatter({required this.onUnsupported});
 
-  static String _replaceUnsupported(String text) => text.characters
-      .map((character) =>
-          _emojiRegex.hasMatch(character) && !BadgeEmojis.supports(character)
-              ? ' '
-              : character)
-      .join();
+  /// Half of an emoji, which some keyboards leave behind when deleting.
+  static final RegExp _loneSurrogate = RegExp(
+    r'[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]',
+  );
+
+  static String _removeLoneSurrogates(String text) =>
+      text.replaceAll(_loneSurrogate, '');
+
+  static String _replaceUnsupported(String text) =>
+      text.characters.map((character) {
+        if (BadgeEmojis.supports(character)) return character;
+        // An emoji sequence becomes one space. In other scripts, only the
+        // joiners are replaced and the letters stay.
+        return _emojiRegex.matchAsPrefix(character) != null
+            ? ' '
+            : character.replaceAll(_emojiRegex, ' ');
+      }).join();
 
   @override
   TextEditingValue formatEditUpdate(
       TextEditingValue oldValue, TextEditingValue newValue) {
-    final text = _replaceUnsupported(newValue.text);
+    final wellFormed = _removeLoneSurrogates(newValue.text);
+    final text = _replaceUnsupported(wellFormed);
     if (text == newValue.text) return newValue;
 
-    onUnsupported();
+    if (text != wellFormed) onUnsupported();
     final cursor = newValue.selection.isValid
         ? newValue.selection.baseOffset
         : newValue.text.length;
     return TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(
-        offset: _replaceUnsupported(newValue.text.substring(0, cursor)).length,
+        offset: _replaceUnsupported(
+                _removeLoneSurrogates(newValue.text.substring(0, cursor)))
+            .length,
       ),
     );
   }

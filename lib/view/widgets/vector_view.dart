@@ -133,7 +133,10 @@ class _VectorGridViewState extends State<VectorGridView> {
 
     final allKeys = inlineImageProvider.imageCache.keys.toList();
 
-    final savedKeys = allKeys.whereType<List>().toList()
+    final savedKeys = allKeys
+        .whereType<List>()
+        .where((key) => inlineImageProvider.clipartsCache[key.first] != null)
+        .toList()
       ..sort((a, b) {
         final aId = a.isNotEmpty ? a.first.toString() : '';
         final bId = b.isNotEmpty ? b.first.toString() : '';
@@ -284,6 +287,7 @@ class LedImage extends StatelessWidget {
 
 class _LedPainter extends CustomPainter {
   static const int _minColumns = 13;
+  static const int _minRows = 11;
 
   final List<List<int>> leds;
   final double devicePixelRatio;
@@ -297,7 +301,8 @@ class _LedPainter extends CustomPainter {
         (length * devicePixelRatio).floorToDouble() / devicePixelRatio;
 
     // Whole device pixels keep all LEDs the same size.
-    final fitted = size.shortestSide / math.max(columns, _minColumns);
+    final fitted = math.min(size.width / math.max(columns, _minColumns),
+        size.height / math.max(leds.length, _minRows));
     final cell = math.max(snap(fitted), 1 / devicePixelRatio);
     final left = snap((size.width - columns * cell) / 2);
     final top = snap((size.height - leds.length * cell) / 2);

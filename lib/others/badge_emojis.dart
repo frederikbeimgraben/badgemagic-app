@@ -29,9 +29,16 @@ class BadgeEmoji {
         asset = 'assets/vectors/$name';
 
   /// The drawing as rows of 0 and 1, or null if it comes from [asset].
-  List<List<int>>? get matrix => rows
-      ?.map((row) => [for (final led in row.split('')) led == '#' ? 1 : 0])
-      .toList();
+  List<List<int>>? get matrix {
+    final rows = this.rows;
+    if (rows == null) return null;
+    return _matrices[this] ??= [
+      for (final row in rows)
+        [for (final led in row.split('')) led == '#' ? 1 : 0],
+    ];
+  }
+
+  static final Map<BadgeEmoji, List<List<int>>> _matrices = {};
 }
 
 /// An emoji found in a text, with the number of UTF-16 units it takes up.
@@ -111,17 +118,18 @@ abstract final class BadgeEmojis {
     BadgeEmoji.clipart(['⏸️'], 'clip_pause.SVG'),
     BadgeEmoji.clipart(['⏯️'], 'clip_play_pause.SVG'),
     BadgeEmoji.clipart(['🎵', '🎶'], 'clip_music_note.SVG'),
-    BadgeEmoji.clipart(['🕒', '⏰', '🕘'], 'clip_clock.SVG'),
+    BadgeEmoji.clipart(['🕒', '⏰'], 'clip_clock.SVG'),
+    BadgeEmoji.clipart(['🕘'], 'clip_clock_nine.svg'),
     BadgeEmoji.clipart(['☀️', '🌞'], 'clip_sun.SVG'),
     BadgeEmoji.clipart(['🌙', '🌛', '🌜'], 'clip_moon.SVG'),
     BadgeEmoji.clipart(['⚡'], 'clip_lightning.SVG'),
-    BadgeEmoji.clipart(['✔️', '✅', '☑️'], 'clip_tick.SVG'),
+    BadgeEmoji.clipart(['✔️'], 'clip_tick.SVG'),
+    BadgeEmoji.clipart(['✅', '☑️'], 'clip_check_circle.SVG'),
     BadgeEmoji.clipart(['❌', '✖️', '❎'], 'clip_cross.SVG'),
     BadgeEmoji.clipart(['🚫'], 'clip_block.SVG'),
     BadgeEmoji.clipart(['ℹ️'], 'clip_info_circle.SVG'),
     BadgeEmoji.clipart(['✉️', '📧', '📩'], 'clip_mail.SVG'),
     BadgeEmoji.clipart(['🔔'], 'clip_bell.SVG'),
-    BadgeEmoji.clipart(['📷', '📸'], 'clip_camera.SVG'),
     BadgeEmoji.clipart(['🚩'], 'clip_flag.SVG'),
     BadgeEmoji.clipart(['🏠', '🏡'], 'clip_home.svg'),
     BadgeEmoji.clipart(['🎁'], 'clip_gift.SVG'),
@@ -187,8 +195,7 @@ abstract final class BadgeEmojis {
     ]),
     BadgeEmoji([
       '😍',
-      '🥰',
-      '😻'
+      '🥰'
     ], [
       '...#####...',
       '.##.....##.',
@@ -432,7 +439,8 @@ abstract final class BadgeEmojis {
     BadgeEmoji([
       '🐱',
       '😺',
-      '🐈'
+      '🐈',
+      '😻'
     ], [
       '#.........#',
       '##.......##',
@@ -1028,6 +1036,21 @@ abstract final class BadgeEmojis {
       '#######',
       '#..#..#',
       '#######',
+    ]),
+    BadgeEmoji([
+      '📷',
+      '📸'
+    ], [
+      '....###......',
+      '...#...#.....',
+      '#############',
+      '#.........#.#',
+      '#...###.....#',
+      '#..#...#....#',
+      '#..#...#....#',
+      '#..#...#....#',
+      '#...###.....#',
+      '#############',
     ]),
     BadgeEmoji([
       '📞'

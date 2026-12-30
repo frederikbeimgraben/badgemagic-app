@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 
 import 'package:badgemagic/badge_effect/flash_effect.dart';
@@ -321,6 +322,42 @@ void main() {
       expect(drawings, findsNWidgets(count));
       expect(tester.takeException(), isNull);
     }
+    await closeApp(tester);
+  });
+
+  testWidgets('Tall drawings stay inside their tile', (tester) async {
+    await tester.pumpWidget(Center(
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: LedImage([
+          for (int i = 0; i < 20; i++) [1, 1, 1],
+        ]),
+      ),
+    ));
+    final box = tester.renderObject(find.descendant(
+        of: find.byType(LedImage), matching: find.byType(CustomPaint)));
+    expect(
+        box,
+        paints
+          ..path(
+              includes: const [Offset(20, 20)],
+              excludes: const [Offset(20, -1), Offset(20, 41)]));
+  });
+
+  testWidgets('Saved cliparts appear in the open picker', (tester) async {
+    await pumpHome(tester);
+    await openPicker(tester);
+    final tiles = find.descendant(
+        of: find.byType(BadgeClipartPicker), matching: find.byType(LedImage));
+    final leds = [
+      for (int i = 0; i < 11; i++) [1, 0, 1],
+    ];
+    await tester.runAsync(() => FileHelper().saveImageWithName([
+          for (final row in leds) [for (final led in row) led == 1]
+        ], 'mine'));
+    await settle(tester);
+    expect(tester.widget<LedImage>(tiles.first).leds, leds);
     await closeApp(tester);
   });
 
