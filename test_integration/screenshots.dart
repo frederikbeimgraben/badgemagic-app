@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:badgemagic/view/widgets/draw_badge.dart';
+import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:extended_text_field/extended_text_field.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +74,7 @@ void main() async {
             (widget.child as Text).data == 'Save',
       );
       await tester.tap(saveBadgeButton);
-      await tester.pumpAndSettle();
+      await pumpUntilGone(tester, find.byType(SaveBadgeDialog));
 
       await tester.tap(inputField);
       await tester.pumpAndSettle();
@@ -112,7 +113,7 @@ void main() async {
       await tester.pumpAndSettle();
 
       await tester.tap(saveBadgeButton);
-      await tester.pumpAndSettle();
+      await pumpUntilGone(tester, find.byType(SaveBadgeDialog));
 
       final invertEffectContainer = find.text('Invert');
       await tester.tap(invertEffectContainer);
