@@ -1,4 +1,6 @@
+import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/others/toast_utils.dart';
+import 'package:get_it/get_it.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 export 'package:badgemagic/theme/color.dart';
@@ -36,7 +38,8 @@ int aniSpeedStrategy(int speedLevel) {
 Future<void> openUrl(String url) async {
   final Uri uri = Uri.parse(url);
   if (!await canLaunchUrl(uri)) {
-    ToastUtils().showErrorToast('Failed to launch url please try again');
+    ToastUtils().showToast(
+        GetIt.instance.get<LocalizationService>().l10n.couldNotOpenLink);
   } else {
     await launchUrl(uri);
   }

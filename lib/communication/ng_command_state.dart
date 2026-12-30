@@ -56,8 +56,7 @@ class NgCommandState extends NormalBleState {
             "Command rejected by badge (code 0x${code.toRadixString(16)})");
       }
 
-      return CompletedState(
-          isSuccess: true, message: "Command executed", isNextGen: true);
+      return CompletedState(isSuccess: true, message: "Command executed");
     } finally {
       await sub.cancel();
     }

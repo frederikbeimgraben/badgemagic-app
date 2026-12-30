@@ -267,5 +267,13 @@
   "writingInProgress": "Scrittura in corso: {progress}%",
   "preparing": "Preparazione...",
   "addFrame": "Aggiungi Fotogramma",
-  "frameHint": "Scrivi il testo per questo fotogramma"
+  "frameHint": "Scrivi il testo per questo fotogramma",
+  "noFileSelected": "Nessun file selezionato",
+  "couldNotImportBadge": "Impossibile importare questo file. Scegli un file badge o una GIF.",
+  "emojiImportedSuccessfully": "Emoji importata",
+  "couldNotImportEmoji": "Impossibile importare questo file come emoji.",
+  "couldNotOpenLink": "Impossibile aprire il link. Riprova.",
+  "wchispNotFound": "wchisp non trovato. Installalo, ad esempio con 'cargo install wchisp', e assicurati che sia nel PATH.",
+  "usbUdevRulesMissing": "Nessuna autorizzazione per usare l'USB. Configura le regole udev per il badge.",
+  "flashFailed": "Impossibile scrivere il firmware. Riprova."
 }

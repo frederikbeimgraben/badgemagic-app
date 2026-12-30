@@ -1,7 +1,9 @@
 import 'package:badgemagic/others/globals.dart' as globals;
+import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get_it/get_it.dart';
 
 class ToastUtils {
   void showToast(
@@ -42,6 +44,7 @@ class ToastUtils {
   }
 
   void showErrorToast(String message) {
-    showToast('Error: $message');
+    final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    showToast('${l10n.error}: $message');
   }
 }

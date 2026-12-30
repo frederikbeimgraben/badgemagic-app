@@ -6,6 +6,7 @@ import 'package:badgemagic/badge_animation/animation_abstract.dart';
 import 'package:badgemagic/badge_animation/loop/ani_snake.dart';
 import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
 import 'package:badgemagic/badge_effect/invert_led_effect.dart';
+import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
@@ -193,9 +194,10 @@ void main() {
 
     Future<List<int>> payloadFor(LoopAnimation animation, String? badgeName,
         {required bool isNextGen}) async {
-      final manager = FrameTransferManager((frameWidth) => framesToMessage(
-          badgeFrames(animation)!, Speed.one,
-          frameWidth: frameWidth));
+      final manager = DataTransferManager(Data(messages: [
+        framesToMessage(badgeFrames(animation)!, Speed.one,
+            frameWidth: manufacturerFrameWidth)
+      ]));
       manager.connectedDevice = BleDevice(deviceId: 'id', name: badgeName);
       manager.isNextGenBadge = isNextGen;
       final chunks = await manager.generateDataChunk();

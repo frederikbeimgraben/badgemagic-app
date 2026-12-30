@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
-import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/others/globals.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
@@ -49,6 +48,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/badge_animation/ani_equalizer.dart';
 import 'package:badgemagic/badge_animation/ani_cycle.dart';
 import 'package:universal_ble/universal_ble.dart';
+import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/badge_animation/ani_gif.dart';
@@ -224,15 +224,17 @@ class AnimationBadgeProvider extends ChangeNotifier {
     await stopLiveStreaming();
     if (device == null || device.deviceId.isEmpty) return;
     try {
-      await UniversalBle.disconnect(device.deviceId);
+      await UniversalBle.disconnect(device.deviceId)
+          .timeout(const Duration(seconds: 2));
     } catch (e) {
-      logger.w('Could not disconnect the badge after closing the editor: $e');
+      logger.w('Could not disconnect the badge: $e');
     }
   }
 
   @override
   void dispose() {
     _disposed = true;
+    if (identical(_holder, this)) _holder = null;
     unawaited(_releaseConnection(_ngDevice));
     _timer?.cancel();
     _cancelNgConnectionSubscription();
@@ -297,9 +299,6 @@ class AnimationBadgeProvider extends ChangeNotifier {
   int _ngBrightness = 1;
   int get ngBrightness => _ngBrightness;
 
-  DataTransferManager? _ngManager;
-  DataTransferManager? get ngManager => _ngManager;
-
   BleDevice? _ngDevice;
   BleDevice? get ngDevice => _ngDevice;
 
@@ -324,14 +323,30 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
     _isStreaming = false;
     _isNgConnected = false;
-    _ngManager = null;
     _ngDevice = null;
 
     notifyListeners();
   }
 
-  void setNgConnected(bool connected,
-      {DataTransferManager? manager, BleDevice? device}) {
+  /// The editor that keeps a badge connected. There is one at most.
+  static AnimationBadgeProvider? _holder;
+
+  /// Ends the connection to the badge that an editor keeps, if there is one.
+  ///
+  /// A connected badge does not show up in a search, so this has to come first.
+  static Future<void> releaseConnectedBadge() async {
+    final holder = _holder;
+    if (holder != null) await holder.disconnectBadge();
+  }
+
+  Future<void> disconnectBadge() async {
+    final device = _ngDevice;
+    await stopLiveStreaming();
+    setNgConnected(false);
+    await _releaseConnection(device);
+  }
+
+  void setNgConnected(bool connected, {BleDevice? device}) {
     if (_disposed) {
       // The transfer dialog can finish after the editor has closed.
       if (connected) unawaited(_releaseConnection(device));
@@ -346,14 +361,14 @@ class AnimationBadgeProvider extends ChangeNotifier {
       }
       _isStreaming = false;
       _isNgConnected = false;
-      _ngManager = null;
       _ngDevice = null;
+      if (identical(_holder, this)) _holder = null;
       notifyListeners();
       return;
     }
 
+    _holder = this;
     _isNgConnected = true;
-    _ngManager = manager;
     _ngDevice = device;
     if (device != null && device.name != null && device.name!.isNotEmpty) {
       _ngDeviceName = device.name!;
@@ -449,15 +464,16 @@ class AnimationBadgeProvider extends ChangeNotifier {
     required BuildContext context,
   }) async {
     final int selectedSpeed = speedDialProvider.getOuterValue();
-    final cancellation = TransferCancellation.current;
-    Future<void> sink(DataTransferManager manager) => badgeData
-        .transferData(manager, context: context, cancellation: cancellation);
-
-    final List<List<List<bool>>>? frames = _framesForBadge();
+    final frames = _framesForBadge();
     if (frames != null) {
-      await transferFrames(frames, sink, speedMap[selectedSpeed] ?? Speed.one,
-          flash: flash, marquee: marquee, invert: invert);
-      return null;
+      final message = framesToMessage(
+          frames, speedMap[selectedSpeed] ?? Speed.one,
+          frameWidth: manufacturerFrameWidth,
+          flash: flash,
+          marquee: marquee,
+          invert: invert);
+      return badgeData.checkAndTransfer(null, null, null, null, null, null,
+          Data(messages: [message]).toJson(), true, context);
     }
     final int aniIndex = getAnimationIndex() ?? 0;
     return badgeData.checkAndTransfer(
@@ -479,13 +495,14 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
   Future<void> sendDirectLegacyUpdate({
     required String text,
-    required dynamic badgeData,
+    required BadgeMessageProvider badgeData,
     required bool flash,
     required bool marquee,
     required bool invert,
     required int speed,
   }) async {
-    if (!_isNgConnected || _ngDevice == null) return;
+    // A scene empties the text field, but must not empty the badge.
+    if (!_isNgConnected || _ngDevice == null || text.isEmpty) return;
 
     final String? deviceId = _ngDevice?.deviceId;
 
@@ -496,11 +513,12 @@ class AnimationBadgeProvider extends ChangeNotifier {
         marquee,
         invert,
         speedMap[speed],
-        animationMap[getAnimationIndex() ?? 0],
+        modeValueMap[getAnimationIndex() ?? 0],
         null,
       );
 
-      final DataTransferManager temporaryManager = DataTransferManager(data);
+      final DataTransferManager temporaryManager = DataTransferManager(data)
+        ..isNextGenBadge = true;
       List<List<int>> dataChunks = await temporaryManager.generateDataChunk();
 
       logger.d(
@@ -712,21 +730,15 @@ class AnimationBadgeProvider extends ChangeNotifier {
     BadgeMessageProvider badgeData,
     int speedLevel,
   ) async {
-    List<int>? payload;
-    Future<void> capture(DataTransferManager manager) async {
-      final chunks = await manager.generateDataChunk();
-      if (chunks.isNotEmpty) {
-        payload = chunks.expand((chunk) => chunk).toList();
-      }
-    }
-
-    final List<List<List<bool>>>? frames = _framesForBadge();
+    final frames = _framesForBadge();
     if (frames == null) return null;
-    await transferFrames(frames, capture, speedMap[speedLevel] ?? Speed.one,
+    // The firmware is unknown over USB, and taken for the open one.
+    final message = framesToMessage(frames, speedMap[speedLevel] ?? Speed.one,
         flash: isEffectActive(FlashEffect()),
         marquee: isEffectActive(MarqueeEffect()),
-        invert: isEffectActive(InvertLEDEffect()),
-        skipAdapterCheck: true);
-    return payload;
+        invert: isEffectActive(InvertLEDEffect()));
+    final chunks = await DataTransferManager(Data(messages: [message]))
+        .generateDataChunk();
+    return [for (final chunk in chunks) ...chunk];
   }
 }

@@ -1,11 +1,12 @@
+import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/constants.dart';
-import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/utils/badge_description.dart';
+import 'package:badgemagic/utils/text_scale.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/widgets/badge_delete_dialog.dart';
 import 'package:badgemagic/view/widgets/qr_share_dialog.dart';
@@ -26,8 +27,8 @@ Future<void> sendSavedBadge(BuildContext context, Map<String, dynamic> data) {
     viaBluetooth: () => BadgeMessageProvider().checkAndTransfer(
         null, null, null, null, null, null, data, true, context),
     usbPayload: () async {
-      final chunks =
-          DataToByteArrayConverter().convert(FileHelper().jsonToData(data));
+      final chunks = await DataTransferManager(FileHelper().jsonToData(data))
+          .generateDataChunk();
       return [for (final chunk in chunks) ...chunk];
     },
     usbPayloadError: l10n.usbTransferFailed,
@@ -90,37 +91,22 @@ class SaveBadgeCard extends StatelessWidget {
                     children: [
                       _buildPreview(l10n.playPreview),
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Expanded(child: _buildLabels(context)),
-                          if (isSelecting)
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Icon(
-                                isSelected
-                                    ? Icons.check_circle
-                                    : Icons.circle_outlined,
-                                color: isSelected
-                                    ? colorPrimary
-                                    : colorTextSecondary,
-                              ),
-                            )
-                          else ...[
-                            FilledButton.tonal(
-                              onPressed: () =>
-                                  sendSavedBadge(context, badgeData.value),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: colorSurfaceMuted,
-                                foregroundColor: colorPrimaryDark,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: radius),
-                              ),
-                              child: Text(l10n.send),
-                            ),
-                            _buildMenu(context),
+                      if (usesLargeText(context)) ...[
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _buildLabels(context),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: _buildButtons(context),
+                        ),
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: _buildLabels(context)),
+                            ..._buildButtons(context),
                           ],
-                        ],
-                      ),
+                        ),
                     ],
                   ),
                 ),
@@ -130,6 +116,34 @@ class SaveBadgeCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildButtons(BuildContext context) {
+    if (isSelecting) {
+      return [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Icon(
+            isSelected ? Icons.check_circle : Icons.circle_outlined,
+            color: isSelected ? colorPrimary : colorTextSecondary,
+          ),
+        ),
+      ];
+    }
+    final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    return [
+      FilledButton.tonal(
+        onPressed: () => sendSavedBadge(context, badgeData.value),
+        style: FilledButton.styleFrom(
+          backgroundColor: colorSurfaceMuted,
+          foregroundColor: colorPrimaryDark,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.medium.r)),
+        ),
+        child: Text(l10n.send),
+      ),
+      _buildMenu(context),
+    ];
   }
 
   Widget _buildPreview(String playLabel) {

@@ -5,6 +5,7 @@ import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/app_logger.dart';
 import 'package:badgemagic/others/localization_service.dart';
+import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
@@ -23,6 +24,9 @@ enum _SendMethod { bluetooth, usb }
 /// Asks for Bluetooth or USB if USB is turned on in the settings. [usbPayload]
 /// creates the bytes to write over USB; [usbPayloadError] is shown if there
 /// are none.
+///
+/// A single Next-Gen badge stays connected, and the nearest editor shows its
+/// controls.
 Future<void> sendToBadge(
   BuildContext context, {
   required Future<CompletedState?> Function() viaBluetooth,
@@ -44,7 +48,14 @@ Future<void> sendToBadge(
   if (method == null || !context.mounted) return;
 
   if (method == _SendMethod.bluetooth) {
-    await runWithTransferDialog(context, viaBluetooth);
+    final editor = context.read<AnimationBadgeProvider>();
+    final result = await runWithTransferDialog(context, () async {
+      final cancellation = TransferCancellation.current;
+      await AnimationBadgeProvider.releaseConnectedBadge();
+      return cancellation.isCancelled ? null : await viaBluetooth();
+    });
+    final badge = result?.connectedBadge;
+    if (badge != null) editor.setNgConnected(true, device: badge);
     return;
   }
   final usb = context.read<UsbTransferProvider>();

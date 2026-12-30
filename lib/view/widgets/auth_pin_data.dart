@@ -14,11 +14,12 @@ Future<String?> showPinAuthDialog(BuildContext context) async {
     barrierDismissible: false,
     builder: (BuildContext context) {
       return AlertDialog(
+        scrollable: true,
         title: Row(
           children: [
             const Icon(Icons.lock_outline, color: Colors.red),
             const SizedBox(width: 8),
-            Text(l10n.badgeAuthentication),
+            Expanded(child: Text(l10n.badgeAuthentication)),
           ],
         ),
         content: Form(

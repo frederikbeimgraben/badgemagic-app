@@ -157,10 +157,7 @@ class WchUsbIspFlasher {
   }) async {
     final wchispPath = await _findWchispBinary();
     if (wchispPath == null) {
-      ToastUtils()
-          .showErrorToast("wchisp not found. Verify that it is installed "
-              "(e.g. 'cargo install wchisp') and that its path is in PATH, "
-              "or report it to search in a custom location.");
+      ToastUtils().showErrorToast(l10n.wchispNotFound);
       throw Exception("wchisp not found (PATH and common locations)");
     }
 
@@ -187,10 +184,9 @@ class WchUsbIspFlasher {
         if (err.toLowerCase().contains('permission') ||
             err.toLowerCase().contains('access') ||
             err.toLowerCase().contains('udev')) {
-          ToastUtils().showErrorToast(
-              "USB permission error: configure udev rules for the badge.");
+          ToastUtils().showErrorToast(l10n.usbUdevRulesMissing);
         } else {
-          ToastUtils().showErrorToast("Error during flash: $err");
+          ToastUtils().showErrorToast(l10n.flashFailed);
         }
         throw Exception("wchisp flash failed (exit $exitCode): $err");
       }

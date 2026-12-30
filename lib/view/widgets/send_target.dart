@@ -8,6 +8,7 @@ import 'package:badgemagic/others/app_logger.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
+import 'package:badgemagic/utils/text_scale.dart';
 import 'package:badgemagic/view/widgets/badge_picker.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
@@ -32,7 +33,7 @@ class SendTargetLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final settings = context.watch<BadgeScanProvider>();
-    return Row(
+    final target = Row(
       children: [
         const Icon(Icons.bluetooth, size: 18, color: colorTextSecondary),
         const SizedBox(width: 6),
@@ -55,13 +56,20 @@ class SendTargetLine extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        TextButton(
-          onPressed: () => showSendTargetSheet(context),
-          style: TextButton.styleFrom(foregroundColor: colorPrimary),
-          child: Text(l10n.change, semanticsLabel: l10n.changeSendTarget),
-        ),
       ],
     );
+    final change = TextButton(
+      onPressed: () => showSendTargetSheet(context),
+      style: TextButton.styleFrom(foregroundColor: colorPrimary),
+      child: Text(l10n.change, semanticsLabel: l10n.changeSendTarget),
+    );
+    if (usesLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [target, change],
+      );
+    }
+    return Row(children: [Expanded(child: target), change]);
   }
 }
 
@@ -201,14 +209,13 @@ class _SendTargetSheetState extends State<_SendTargetSheet> {
                 const Divider(),
                 Padding(
                   padding: const EdgeInsets.only(left: 16, right: 8),
-                  child: SizedBox(
-                    height: 48,
-                    child: Row(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child:
-                              Text(l10n.badgesNearby, style: _titleStyle(14)),
-                        ),
+                        Text(l10n.badgesNearby, style: _titleStyle(14)),
                         if (_isSearching)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
@@ -296,7 +303,7 @@ class _SendTargetSheetState extends State<_SendTargetSheet> {
         isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
         color: isSelected ? colorPrimary : colorNeutralDark,
       ),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(subtitle,
           style: const TextStyle(fontSize: 12, color: colorTextMuted)),
       trailing: trailing,

@@ -81,48 +81,54 @@ class SavedClipartListView extends StatelessWidget {
                       style: TextStyle(fontSize: 13.sp),
                     ),
                   ),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: colorSurfaceSubtle,
-                      foregroundColor: colorNeutralDark,
-                      padding: EdgeInsets.all(8.dg),
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => DrawBadge(
-                            filename: fileName,
-                            isSavedClipart: true,
-                            badgeGrid: imageData,
-                          ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8.w,
+                    children: [
+                      IconButton(
+                        style: IconButton.styleFrom(
+                          backgroundColor: colorSurfaceSubtle,
+                          foregroundColor: colorNeutralDark,
+                          padding: EdgeInsets.all(8.dg),
                         ),
-                      );
-                    },
-                    tooltip: l10n.editClipart,
-                    icon: const Icon(Icons.edit_outlined),
-                  ),
-                  IconButton(
-                    tooltip: l10n.export,
-                    icon: const Icon(Icons.share, color: colorOnSurface),
-                    onPressed: () async {
-                      await FileHelper().exportClipart(fileName);
-                    },
-                  ),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: colorError,
-                      foregroundColor: colorOnPrimary,
-                      padding: EdgeInsets.all(8.dg),
-                    ),
-                    tooltip: l10n.delete,
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    onPressed: () async {
-                      final value = await _showDeleteDialog(context);
-                      if (value) {
-                        await file.deleteFile(fileName);
-                        await refreshClipartCallback(fileName);
-                      }
-                    },
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => DrawBadge(
+                                filename: fileName,
+                                isSavedClipart: true,
+                                badgeGrid: imageData,
+                              ),
+                            ),
+                          );
+                        },
+                        tooltip: l10n.editClipart,
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                      IconButton(
+                        tooltip: l10n.export,
+                        icon: const Icon(Icons.share, color: colorOnSurface),
+                        onPressed: () async {
+                          await FileHelper().exportClipart(fileName);
+                        },
+                      ),
+                      IconButton(
+                        style: IconButton.styleFrom(
+                          backgroundColor: colorError,
+                          foregroundColor: colorOnPrimary,
+                          padding: EdgeInsets.all(8.dg),
+                        ),
+                        tooltip: l10n.delete,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        onPressed: () async {
+                          final value = await _showDeleteDialog(context);
+                          if (value) {
+                            await file.deleteFile(fileName);
+                            await refreshClipartCallback(fileName);
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

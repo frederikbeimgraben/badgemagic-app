@@ -27,7 +27,9 @@ import '../others/byte_array_utils.dart';
 import '../others/globals.dart';
 import '../others/localization_service.dart';
 import '../others/toast_utils.dart';
+import '../providers/animation_badge_provider.dart';
 import '../providers/badge_scan_provider.dart';
+import '../providers/firmware_flash_state.dart';
 import '../providers/firmware_update_usb.dart';
 import '../providers/firmware_update_ble.dart';
 import '../providers/usb_transfer_provider.dart';
@@ -54,7 +56,6 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _isUsbTransferEnabled = false;
   AppLocalizations get l10n => GetIt.instance.get<LocalizationService>().l10n;
   bool _isSecureConnectionEnabled = false;
-  double _flashProgress = 0.0;
   bool _foregroundTaskInitialized = false;
   bool _testerBleMode = false;
   bool _developerMode = false;
@@ -65,13 +66,13 @@ class SettingsScreenState extends State<SettingsScreen> {
   final WchUsbIspFlasher _flasher = WchUsbIspFlasher();
 
   bool _isCheckingUpdate = false;
-  Map<String, dynamic>? _availableUpdate;
   String? _updateStatusMessage;
 
-  bool _isFlashingFirmware = false;
+  /// Kept while other pages are open, unlike this screen.
+  final _flash = GetIt.instance<FirmwareFlashState>();
+  Map<String, dynamic>? get _availableUpdate => _flash.availableUpdate;
   bool viaUSB = true;
   bool viaBLE = true;
-  String _flashStatusText = '';
 
   HardwareVariant? _selectedHardwareVariant;
 
@@ -80,6 +81,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _flash.addListener(_rebuild);
     _setOrientation();
     _loadSecureConnectionSetting();
     _loadUsbSetting();
@@ -87,6 +89,17 @@ class SettingsScreenState extends State<SettingsScreen> {
     _loadHardwareVariant();
     initAutocheckFirmwareUpdate();
     _initForegroundTask();
+  }
+
+  void _rebuild() => setState(() {});
+
+  /// Offers the ways to update that the release supports.
+  void _setUpdateMethods() {
+    final update = _availableUpdate;
+    viaUSB = (Platform.isAndroid || Platform.isLinux) &&
+        update?['hasUsbFirmware'] == true;
+    // COMMENT THIS LINE TO TEST HARDCODED FIRMWARE ^._.^
+    viaBLE = _testerBleMode || update?['hasOtaFirmware'] == true;
   }
 
   void _initForegroundTask() {
@@ -145,6 +158,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadSecureConnectionSetting() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _isSecureConnectionEnabled =
           prefs.getBool('secure_connection_pin') ?? false;
@@ -165,9 +179,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _testerBleMode = prefs.getBool(_testerBleModeKey) ?? false;
       _developerMode = prefs.getBool(_developerModeKey) ?? false;
-      if (!_testerBleMode) {
-        viaBLE = false;
-      }
+      _setUpdateMethods();
     });
   }
 
@@ -220,8 +232,8 @@ class SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _isCheckingUpdate = true;
       _updateStatusMessage = null;
-      _availableUpdate = null;
     });
+    _flash.setAvailableUpdate(null);
 
     final updateInfo =
         await _flasher.checkForUpdates(_selectedHardwareVariant!);
@@ -230,13 +242,8 @@ class SettingsScreenState extends State<SettingsScreen> {
       setState(() {
         _isCheckingUpdate = false;
         if (updateInfo != null) {
-          _availableUpdate = updateInfo;
-          viaUSB = (Platform.isAndroid || Platform.isLinux) &&
-              (_availableUpdate!['hasUsbFirmware'] == true);
-          // COMMENT THIS LINE TO TEST HARDCODED FIRMWARE ^._.^
-          if (!_testerBleMode) {
-            viaBLE = _availableUpdate!['hasOtaFirmware'] == true;
-          }
+          _flash.setAvailableUpdate(updateInfo);
+          _setUpdateMethods();
         } else {
           _updateStatusMessage = l10n.alreadyUpdatedStatusMessage;
         }
@@ -262,9 +269,6 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _handleStartUsbFirmwareUpdate() async {
     if (_availableUpdate == null) return;
-    setState(() {
-      viaUSB = true;
-    });
     await _showFlashInstructionsDialog();
   }
 
@@ -279,7 +283,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               const Icon(Icons.integration_instructions_outlined,
                   color: Colors.red),
               const SizedBox(width: 8),
-              Text(l10n.flashUsbConfirmationTitle),
+              Expanded(child: Text(l10n.flashUsbConfirmationTitle)),
             ],
           ),
           content: SingleChildScrollView(
@@ -328,59 +332,29 @@ class SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _performUsbFirmwareUpdate() async {
-    setState(() {
-      _isFlashingFirmware = true;
-      _flashStatusText = l10n.firmwareDownloadProgress;
-    });
+    // This screen may be gone before the badge is written.
+    final l10n = this.l10n;
+    _flash.report(l10n.firmwareDownloadProgress);
 
     try {
-      final String downloadUrl = _availableUpdate!['downloadUrl'];
-      final Uint8List firmwareData =
-          await _flasher.downloadFirmwareBinary(downloadUrl);
+      final Uint8List firmwareData = await _flasher
+          .downloadFirmwareBinary(_availableUpdate!['downloadUrl']);
+      _flash.report(l10n.writingOnUsbIsp);
 
-      if (mounted) {
-        setState(() {
-          _flashStatusText = l10n.writingOnUsbIsp;
-        });
-      }
-
+      void onProgress(double progress) => _flash
+          .report(l10n.flashUsbProgress((progress * 100).toStringAsFixed(0)));
       if (Platform.isAndroid) {
         await _flasher.flashMergedBinary(
-          firmwareData: firmwareData,
-          onProgress: (progress) {
-            if (mounted) {
-              setState(() {
-                _flashStatusText =
-                    l10n.flashUsbProgress((progress * 100).toStringAsFixed(0));
-              });
-            }
-          },
-        );
+            firmwareData: firmwareData, onProgress: onProgress);
       } else if (Platform.isLinux) {
         await _flasher.flashMergedBinaryLinux(
-            firmwareData: firmwareData,
-            onProgress: (progress) {
-              if (mounted) {
-                setState(() {
-                  _flashStatusText = l10n
-                      .flashUsbProgress((progress * 100).toStringAsFixed(0));
-                });
-              }
-            });
+            firmwareData: firmwareData, onProgress: onProgress);
       }
-
-      if (mounted) {
-        setState(() => _availableUpdate = null);
-      }
+      _flash.setAvailableUpdate(null);
     } catch (e) {
       logger.e('Flash USB error: $e');
     } finally {
-      if (mounted) {
-        setState(() {
-          _isFlashingFirmware = false;
-          _flashStatusText = '';
-        });
-      }
+      _flash.finish();
     }
   }
 
@@ -391,6 +365,7 @@ class SettingsScreenState extends State<SettingsScreen> {
         controller.dispose();
       }
     }
+    _flash.removeListener(_rebuild);
     super.dispose();
   }
 
@@ -517,6 +492,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                   leading: Radio<BadgeScanMode>(
                     value: BadgeScanMode.any,
                     groupValue: _scanMode,
+                    activeColor: colorPrimary,
                     onChanged: (value) => _setScanMode(provider, value!),
                   ),
                   onTap: () => _setScanMode(provider, BadgeScanMode.any),
@@ -526,6 +502,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                   leading: Radio<BadgeScanMode>(
                     value: BadgeScanMode.specific,
                     groupValue: _scanMode,
+                    activeColor: colorPrimary,
                     onChanged: (value) => _setScanMode(provider, value!),
                   ),
                   onTap: () => _setScanMode(provider, BadgeScanMode.specific),
@@ -639,13 +616,10 @@ class SettingsScreenState extends State<SettingsScreen> {
                     setState(() {
                       _developerMode = value;
                       if (value) {
-                        viaUSB = (Platform.isAndroid || Platform.isLinux);
+                        viaUSB = Platform.isAndroid || Platform.isLinux;
                         viaBLE = true;
-                      } else if (_availableUpdate != null) {
-                        viaUSB = (Platform.isAndroid || Platform.isLinux) &&
-                            (_availableUpdate!['hasUsbFirmware'] == true);
-                        viaBLE = _testerBleMode ||
-                            (_availableUpdate!['hasOtaFirmware'] == true);
+                      } else {
+                        _setUpdateMethods();
                       }
                     });
                     _saveDeveloperMode(value);
@@ -658,19 +632,22 @@ class SettingsScreenState extends State<SettingsScreen> {
                 if (_developerMode) ...[
                   DropdownButtonFormField<HardwareVariant>(
                     initialValue: _selectedHardwareVariant,
+                    isExpanded: true,
                     hint: Text(l10n.selectBadgeModel),
                     items: HardwareVariant.values.map((v) {
                       return DropdownMenuItem(value: v, child: Text(v.label));
                     }).toList(),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _selectedHardwareVariant = value);
-                      _saveHardwareVariant(value);
-                      setState(() {
-                        _availableUpdate = null;
-                        _updateStatusMessage = null;
-                      });
-                    },
+                    onChanged: _flash.isFlashing
+                        ? null
+                        : (value) {
+                            if (value == null) return;
+                            _saveHardwareVariant(value);
+                            setState(() {
+                              _selectedHardwareVariant = value;
+                              _updateStatusMessage = null;
+                            });
+                            _flash.setAvailableUpdate(null);
+                          },
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
                       contentPadding:
@@ -695,27 +672,27 @@ class SettingsScreenState extends State<SettingsScreen> {
                   ),
 
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed:
-                            _isCheckingUpdate ? null : _handleManualUpdateCheck,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: indicatorColor,
-                          elevation: 0,
-                        ),
-                        icon: _isCheckingUpdate
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.red),
-                              )
-                            : const Icon(Icons.refresh),
-                        label: Text(l10n.checkFirmwareUpdateButton),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ElevatedButton.icon(
+                      onPressed: _isCheckingUpdate || _flash.isFlashing
+                          ? null
+                          : _handleManualUpdateCheck,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: indicatorColor,
+                        elevation: 0,
                       ),
-                    ],
+                      icon: _isCheckingUpdate
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.red),
+                            )
+                          : const Icon(Icons.refresh),
+                      label: Text(l10n.checkFirmwareUpdateButton),
+                    ),
                   ),
                   if (_updateStatusMessage != null) ...[
                     const SizedBox(height: 12),
@@ -742,12 +719,14 @@ class SettingsScreenState extends State<SettingsScreen> {
                               const Icon(Icons.new_releases_sharp,
                                   color: Colors.red),
                               const SizedBox(width: 8),
-                              Text(
-                                l10n.newFirmwareVersionFound,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.red,
-                                    fontSize: 15),
+                              Expanded(
+                                child: Text(
+                                  l10n.newFirmwareVersionFound,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.red,
+                                      fontSize: 15),
+                                ),
                               ),
                             ],
                           ),
@@ -758,39 +737,26 @@ class SettingsScreenState extends State<SettingsScreen> {
                           Text(l10n.releasedLabel(_availableUpdate!['date']),
                               style:
                                   const TextStyle(fontWeight: FontWeight.w600)),
-                          if (_isFlashingFirmware) ...[
+                          if (_flash.isFlashing) ...[
                             const SizedBox(height: 12),
-                            if (viaUSB) ...[
-                              const LinearProgressIndicator(
-                                color: Colors.red,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _flashStatusText,
-                                style: TextStyle(
-                                    fontSize: 12, color: Colors.grey.shade700),
-                              ),
-                            ] else ...[
-                              LinearProgressIndicator(
-                                value: _flashProgress,
-                                color: Colors.red,
-                                backgroundColor: Colors.red.shade100,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                l10n.flashingFirmwareProgress(
-                                    (_flashProgress * 100).toStringAsFixed(0)),
-                                style: TextStyle(
-                                    fontSize: 12, color: Colors.grey.shade700),
-                              ),
-                            ],
+                            LinearProgressIndicator(
+                              value: _flash.progress,
+                              color: Colors.red,
+                              backgroundColor: Colors.red.shade100,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _flash.status,
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey.shade700),
+                            ),
                           ] else ...[
                             const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
                               children: [
-                                if ((Platform.isAndroid || Platform.isLinux) &&
-                                    viaUSB) ...[
+                                if (viaUSB)
                                   ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.red,
@@ -800,8 +766,6 @@ class SettingsScreenState extends State<SettingsScreen> {
                                     onPressed: _handleStartUsbFirmwareUpdate,
                                     label: Text(l10n.flashViaUsb),
                                   ),
-                                  const SizedBox(width: 8),
-                                ],
                                 if (viaBLE)
                                   ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
@@ -851,6 +815,8 @@ class SettingsScreenState extends State<SettingsScreen> {
   Future<void> _handleStartFirmwareUpdate() async {
     if (_availableUpdate == null) return;
 
+    await AnimationBadgeProvider.releaseConnectedBadge();
+    if (!mounted) return;
     final device = await showBadgePickerDialog(
       context,
       mode: _scanMode,
@@ -858,12 +824,12 @@ class SettingsScreenState extends State<SettingsScreen> {
     );
     if (device == null || !mounted) return;
 
-    setState(() {
-      viaUSB = false;
-      viaBLE = false;
-      _isFlashingFirmware = true;
-      _flashProgress = 0.0;
-    });
+    // This screen may be gone before the badge is written.
+    final l10n = this.l10n;
+    void reportProgress(double progress) => _flash.report(
+        l10n.flashingFirmwareProgress((progress * 100).toStringAsFixed(0)),
+        progress: progress);
+    reportProgress(0);
 
     bool isCancelled = false;
     final dialogFuture = showDialog<bool>(
@@ -880,11 +846,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       if (result == false) {
         isCancelled = true;
         ConnectState.stopAllBleOperations();
-        if (mounted) {
-          setState(() {
-            _isFlashingFirmware = false;
-          });
-        }
+        _flash.finish();
       }
     });
     try {
@@ -922,9 +884,7 @@ class SettingsScreenState extends State<SettingsScreen> {
         isTest: _testerBleMode,
         onProgress: (progress) {
           if (isCancelled) return;
-          if (mounted) {
-            setState(() => _flashProgress = progress);
-          }
+          reportProgress(progress);
           if (Platform.isAndroid || Platform.isIOS) {
             final pct = (progress * 100).toInt();
             FlutterForegroundTask.updateService(
@@ -937,18 +897,15 @@ class SettingsScreenState extends State<SettingsScreen> {
 
       if (!isCancelled) {
         ToastUtils().showToast(l10n.firmwareUpdateSuccessShort);
-        if (mounted) {
-          setState(() => _availableUpdate = null);
-        }
+        _flash.setAvailableUpdate(null);
       }
     } catch (e) {
       if (!isCancelled) {
-        ToastUtils().showToast("Error: $e");
+        ToastUtils().showErrorToast('$e');
       }
     } finally {
-      if (mounted) {
-        setState(() => _isFlashingFirmware = false);
-      }
+      // After a cancel, the next update may already be running.
+      if (!isCancelled) _flash.finish();
       if (Platform.isAndroid || Platform.isIOS) {
         await _stopForegroundService();
       }

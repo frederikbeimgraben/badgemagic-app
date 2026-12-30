@@ -57,7 +57,6 @@ Map<int, Speed> speedMap = {
 class BadgeMessageProvider {
   FileHelper fileHelper = FileHelper();
   Converters converters = Converters();
-  DataTransferManager? deviceManager;
 
   bool isHardwareUnlocked = false;
   String? savedPin;
@@ -135,7 +134,6 @@ class BadgeMessageProvider {
       DataTransferManager manager,
       TransferCancellation cancellation,
       BuildContext context) async {
-    deviceManager = manager;
     manager.clearConnectedDevice();
     final result = await ConnectState(
       cancellation: cancellation,

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:badgemagic/l10n/app_localizations.dart';
+import 'package:badgemagic/main.dart';
 import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
@@ -8,6 +9,7 @@ import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
+import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -84,6 +86,33 @@ Future<void> pumpApp(WidgetTester tester, Widget home) async {
           home: home,
         ),
       ),
+    ),
+  );
+  await settle(tester);
+}
+
+/// Shows the whole app with its bottom bar.
+Future<void> pumpMain(WidgetTester tester) async {
+  appLocale.value = const Locale('en');
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(400, 1000);
+  addTearDown(tester.view.reset);
+  await tester.runAsync(images.generateImageCache);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<InlineImageProvider>.value(value: images),
+        ChangeNotifierProvider<FontProvider>.value(
+            value: GetIt.instance<FontProvider>()),
+        ChangeNotifierProvider<BadgeScanProvider>.value(
+            value: GetIt.instance<BadgeScanProvider>()),
+        ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+        ChangeNotifierProvider(
+            create: (context) =>
+                SpeedDialProvider(context.read<AnimationBadgeProvider>())),
+        ChangeNotifierProvider(create: (_) => UsbTransferProvider()),
+      ],
+      child: const MyApp(),
     ),
   );
   await settle(tester);

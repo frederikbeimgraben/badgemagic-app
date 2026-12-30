@@ -1,4 +1,5 @@
 import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
@@ -23,8 +24,21 @@ class DataTransferManager {
 
   DataTransferManager(this.data);
 
+  /// Columns per frame on the connected badge. Over USB the firmware is
+  /// unknown, so the messages stay as they are.
+  int get _frameWidth {
+    final bool isOpenFirmware = isNextGenBadge == true ||
+        // In case the open firmware is too old for the next-gen service.
+        connectedDevice?.name?.trim().toLowerCase() ==
+            openFirmwareBadgeName.toLowerCase();
+    return isOpenFirmware ? openFirmwareFrameWidth : manufacturerFrameWidth;
+  }
+
   Future<List<List<int>>> generateDataChunk() async {
-    return converter.convert(data);
+    return converter.convert(Data(messages: [
+      for (final message in data.messages)
+        messageForBadge(message, frameWidth: _frameWidth),
+    ]));
   }
 
   /// Helper to clear the currently connected device.
@@ -44,7 +58,7 @@ class RawDataTransferManager extends DataTransferManager {
 
   @override
   Future<List<List<int>>> generateDataChunk() async {
-    List<List<int>> textChunks = await converter.convert(textData);
+    List<List<int>> textChunks = await super.generateDataChunk();
 
     List<String> pinHex = pin.codeUnits
         .map((char) => char.toRadixString(16).padLeft(2, '0'))
