@@ -7,10 +7,14 @@ import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:badgemagic/others/data_to_bytearray_converter.dart';
+import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/providers/service_locator.dart';
+import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:badgemagic/view/widgets/saved_badge_listview.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -20,6 +24,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
+
+class _FakeUsb extends UsbTransferProvider {
+  List<int>? written;
+
+  @override
+  Future<bool> connectHid({bool silent = false}) async => true;
+
+  @override
+  Future<bool> writeBytes(List<int> bytes,
+      {bool silent = false,
+      void Function(double progress)? onProgress,
+      bool Function()? isCancelled}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    written = bytes;
+    return true;
+  }
+}
 
 class _FakeBle extends UniversalBlePlatform {
   int scans = 0;
@@ -47,6 +68,7 @@ void main() {
   const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
   late InlineImageProvider images;
   late _FakeBle ble;
+  late _FakeUsb usb;
   late Directory documents;
 
   Map<String, dynamic> badge() => {
@@ -69,6 +91,7 @@ void main() {
         .defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, (_) async => documents.path);
     ble = _FakeBle();
+    usb = _FakeUsb();
     UniversalBle.setInstance(ble);
     UniversalBle.queueType = QueueType.none;
     setupLocator();
@@ -106,6 +129,7 @@ void main() {
           ChangeNotifierProvider<BadgeScanProvider>.value(
               value: GetIt.instance<BadgeScanProvider>()),
           ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+          ChangeNotifierProvider<UsbTransferProvider>(create: (_) => usb),
         ],
         child: ScreenUtilInit(
           designSize: const Size(360, 690),
@@ -121,12 +145,13 @@ void main() {
   }
 
   Future<void> selectFirstTwo(WidgetTester tester) async {
-    await tester.tap(find.byType(Switch).at(0));
-    await tester.tap(find.byType(Switch).at(1));
+    await tester.longPress(find.byType(SaveBadgeCard).at(0));
+    await settle(tester);
+    await tester.tap(find.byType(SaveBadgeCard).at(1));
     await settle(tester);
   }
 
-  final transferButton = find.widgetWithText(TextButton, 'Transfer');
+  final transferButton = find.widgetWithText(FilledButton, 'Send 2 to badge');
   final dialog = find.byType(AlertDialog);
 
   Future<void> expectSearchThenError(WidgetTester tester) async {
@@ -225,25 +250,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Arrows on a card show the transfer dialog', (tester) async {
+  testWidgets('Send on a card shows the transfer dialog', (tester) async {
     await pumpScreen(tester);
-    await tester.tap(find
-        .byWidgetPredicate((widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName ==
-                'assets/icons/t_updown.png')
-        .first);
+    await tester.tap(find.widgetWithText(FilledButton, 'Send').first);
     await settle(tester);
     await expectSearchThenError(tester);
   });
 
-  testWidgets('Transfer still works after renaming a selected badge',
-      (tester) async {
+  testWidgets('A card sends over USB if USB is turned on', (tester) async {
+    SharedPreferences.setMockInitialValues({'usb_transfer_enabled': true});
+    await pumpScreen(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Send').first);
+    await settle(tester);
+    await tester.tap(find.byIcon(Icons.usb));
+    await settle(tester);
+    expect(ble.scans, 0);
+    expect(find.text('Transferred successfully'), findsOneWidget);
+    final expected = DataToByteArrayConverter()
+        .convert(FileHelper().jsonToData(badge()))
+        .expand((chunk) => chunk);
+    expect(usb.written, expected);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Closing the USB question sends nothing', (tester) async {
+    SharedPreferences.setMockInitialValues({'usb_transfer_enabled': true});
+    await pumpScreen(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Send').first);
+    await settle(tester);
+    await tester.tapAt(const Offset(5, 5));
+    await settle(tester);
+    expect(ble.scans, 0);
+    expect(usb.written, isNull);
+    expect(dialog, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('A renamed badge can be selected and sent', (tester) async {
     File('${documents.path}/a.json').writeAsStringSync('{}');
     await pumpScreen(tester);
-    await selectFirstTwo(tester);
-    await tester.tap(find.text('a'));
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await settle(tester);
+    await tester.tap(find.text('Rename'));
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'renamed');
     await tester.tap(find.widgetWithText(TextButton, 'Rename'));
@@ -261,6 +309,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.byType(SnackBar), findsNothing);
+    await selectFirstTwo(tester);
     final selection = tester
         .element(find.byType(BadgeListView))
         .read<BadgeSlotProvider>()

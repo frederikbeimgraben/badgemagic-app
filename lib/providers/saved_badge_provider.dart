@@ -10,7 +10,6 @@ import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
-import 'package:badgemagic/badge_animation/ani_splitting.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:get_it/get_it.dart';
 
@@ -258,52 +257,6 @@ class SavedBadgeProvider extends ChangeNotifier {
           List.generate(8, (_) => List.generate(16, (_) => false));
       aniProvider.setNewGrid(emptyGrid);
     }
-  }
-
-  void updateSelectionPreview(
-    Set<String> selectedKeys,
-    List<MapEntry<String, Map<String, dynamic>>> cache,
-    AnimationBadgeProvider aniProvider,
-  ) {
-    final selected = selectedKeys
-        .map((key) {
-          final match = cache.where((entry) => entry.key == key).toList();
-          return match.isEmpty ? null : match.first.value;
-        })
-        .whereType<Map<String, dynamic>>()
-        .toList();
-
-    if (selected.isEmpty) {
-      aniProvider.stopAllAnimations();
-      aniProvider.setNewGrid(
-          List.generate(11, (_) => List.generate(44, (_) => false)));
-      return;
-    }
-
-    if (selected.length == 1) {
-      savedBadgeAnimation(selected.first, aniProvider);
-      return;
-    }
-
-    aniProvider.clearAllEffects();
-    aniProvider.setAnimationMode(SplittingAnimation());
-    final previewGrid = List.generate(11, (_) => <bool>[]);
-    for (final badge in selected) {
-      try {
-        final text = (badge['messages'][0]['text'] as List).join();
-        if (text.isEmpty) continue;
-        final grid = hexStringToBool(text);
-        for (int r = 0; r < 11 && r < grid.length; r++) {
-          if (previewGrid[r].isNotEmpty) {
-            previewGrid[r].addAll(List.filled(8, false));
-          }
-          previewGrid[r].addAll(grid[r]);
-        }
-      } catch (e) {
-        logger.e('Failed to decode saved badge for preview: $e');
-      }
-    }
-    aniProvider.setNewGrid(previewGrid);
   }
 
   bool getIsSavedBadgeData() => isSavedBadgeData;

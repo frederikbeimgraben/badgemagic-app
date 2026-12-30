@@ -7,15 +7,13 @@ import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/qr_scan_screen.dart';
 import 'package:badgemagic/others/localization_service.dart';
-import 'package:badgemagic/providers/animation_badge_provider.dart';
-import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
-import 'package:badgemagic/view/widgets/transfer_dialog.dart';
+import 'package:badgemagic/view/widgets/badge_action_buttons.dart';
+import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/saved_badge_listview.dart';
-import 'package:badgemagic/view/widgets/animated_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -31,12 +29,9 @@ class SaveBadgeScreen extends StatefulWidget {
 }
 
 class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
-  List<MapEntry<String, Map<String, dynamic>>> badgeData = [];
-  InlineImageProvider imageProvider = GetIt.instance<InlineImageProvider>();
   ToastUtils toastUtils = ToastUtils();
   FileHelper fileHelper = FileHelper();
   SavedBadgeProvider savedBadgeProvider = SavedBadgeProvider();
-  AnimationBadgeProvider animationBadgeProvider = AnimationBadgeProvider();
 
   @override
   void initState() {
@@ -106,32 +101,98 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    animationBadgeProvider.stopAnimation();
-    super.dispose();
+  Future<void> _deleteSelected(
+      BuildContext context, BadgeSlotProvider slots) async {
+    final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.deleteSelectedBadges),
+        content: Text(l10n.deleteBadgesConfirmation),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              l10n.delete,
+              style: const TextStyle(color: colorError),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !context.mounted) return;
+    final cache = context.read<InlineImageProvider>().savedBadgeCache;
+    for (final badgeKey in slots.selectedBadges.toList()) {
+      await fileHelper.deleteFile(badgeKey);
+      cache.removeWhere((entry) => entry.key == badgeKey);
+    }
+    toastUtils.showToast(l10n.badgesDeletedSuccessfully);
+    if (!mounted) return;
+    slots.clearSelections();
+    setState(() {});
+  }
+
+  /// Sends the selected badges as one set, in the order they were selected.
+  Future<void> _sendSelected(BuildContext context, BadgeSlotProvider slots) {
+    final cache = context.read<InlineImageProvider>().savedBadgeCache;
+    final messages = [
+      for (final badgeKey in slots.selectedBadges)
+        Message.fromJson(cache
+            .firstWhere((entry) => entry.key == badgeKey)
+            .value['messages'][0]),
+    ];
+    while (messages.length < BadgeSlotProvider.maxSelectedBadges) {
+      messages.add(Message(text: []));
+    }
+    return sendSavedBadge(context, Data(messages: messages).toJson());
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    BadgeMessageProvider badgeMessageProvider = BadgeMessageProvider();
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<SavedBadgeProvider>.value(
           value: savedBadgeProvider,
         ),
-        ChangeNotifierProvider<AnimationBadgeProvider>(
-          create: (context) => animationBadgeProvider,
-        ),
-        ChangeNotifierProvider<BadgeSlotProvider>(
-          create: (context) => BadgeSlotProvider(),
-        ),
+        ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
       ],
-      child: CommonScaffold(
-        title: l10n.savedBadges,
-        index: 2,
-        actions: [
+      child: Consumer2<BadgeSlotProvider, InlineImageProvider>(
+        builder: (context, slots, images, _) => PopScope(
+          canPop: slots.selectedBadges.isEmpty,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) slots.clearSelections();
+          },
+          child: _buildScreen(context, slots, images),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context, BadgeSlotProvider slots,
+      InlineImageProvider images) {
+    final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final selected = slots.selectedBadges.length;
+    final isSelecting = selected > 0;
+    return CommonScaffold(
+      key: const Key(savedBadgeScreen),
+      title: isSelecting ? l10n.badgesSelected(selected) : l10n.savedBadges,
+      index: 2,
+      leading: isSelecting
+          ? CloseButton(
+              color: drawerHeaderTitle, onPressed: slots.clearSelections)
+          : null,
+      actions: [
+        if (isSelecting)
+          IconButton(
+            icon: const Icon(Icons.delete, color: drawerHeaderTitle),
+            tooltip: l10n.deleteSelected,
+            onPressed: () => _deleteSelected(context, slots),
+          )
+        else
           Padding(
             padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 8.w),
             child: TextButton(
@@ -151,202 +212,52 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
               ),
             ),
           ),
-          Consumer<BadgeSlotProvider>(
-            builder: (context, selectionProvider, _) {
-              if (selectionProvider.selectedBadges.isEmpty) {
-                return SizedBox.shrink();
-              }
-              return IconButton(
-                icon: const Icon(Icons.delete, color: drawerHeaderTitle),
-                tooltip: l10n.deleteSelected,
-                onPressed: () async {
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: Text(l10n.deleteSelectedBadges),
-                      content: Text(l10n.deleteBadgesConfirmation),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: Text(l10n.cancel),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: Text(
-                            l10n.delete,
-                            style: const TextStyle(color: colorError),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (!mounted) return;
-                  if (confirm == true) {
-                    final provider = Provider.of<InlineImageProvider>(context,
-                        listen: false);
-                    final selectedBadges =
-                        selectionProvider.selectedBadges.toList();
-                    for (final badgeKey in selectedBadges) {
-                      await FileHelper().deleteFile(badgeKey);
-                      provider.savedBadgeCache
-                          .removeWhere((entry) => entry.key == badgeKey);
-                    }
-                    selectionProvider.clearSelections();
-                    savedBadgeProvider.updateSelectionPreview(
-                        selectionProvider.selectedBadges,
-                        provider.savedBadgeCache,
-                        animationBadgeProvider);
-                    setState(() {});
-                    ToastUtils().showToast(l10n.badgesDeletedSuccessfully);
-                  }
-                },
-              );
-            },
+      ],
+      bottomNavigationBar: isSelecting
+          ? SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 12.h),
+                child: BadgeActionButtons(
+                  sendLabel: l10n.sendCount(selected),
+                  onSend: () => _sendSelected(context, slots),
+                ),
+              ),
+            )
+          : null,
+      body: images.savedBadgeCache.isEmpty
+          ? _buildEmptyMessage(l10n)
+          : BadgeListView(
+              badges: images.savedBadgeCache,
+              refreshBadgesCallback: (value) async {
+                images.savedBadgeCache.remove(value);
+                if (mounted) setState(() {});
+              },
+            ),
+    );
+  }
+
+  Widget _buildEmptyMessage(AppLocalizations l10n) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(left: 50.0.w),
+            child: SvgPicture.asset(
+              'assets/icons/empty_badge.svg',
+              height: 200.h,
+            ),
+          ),
+          SizedBox(height: 20.h),
+          Text(
+            l10n.noSavedBadges,
+            style: TextStyle(color: colorOnSurface, fontSize: 20.sp),
+          ),
+          Text(
+            l10n.noSavedBadgesMessage,
+            style: TextStyle(color: colorOnSurface, fontSize: 14.sp),
           ),
         ],
-        body: Consumer<InlineImageProvider>(
-          builder: (context, provider, child) {
-            if (provider.savedBadgeCache.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.only(left: 50.0.w),
-                      child: SvgPicture.asset(
-                        'assets/icons/empty_badge.svg',
-                        height: 200.h,
-                      ),
-                    ),
-                    SizedBox(
-                      height: 20.h,
-                    ),
-                    Text(
-                      l10n.noSavedBadges,
-                      style: TextStyle(
-                        color: colorOnSurface,
-                        fontSize: 20.sp,
-                      ),
-                    ),
-                    Text(
-                      l10n.noSavedBadgesMessage,
-                      style: TextStyle(
-                        color: colorOnSurface,
-                        fontSize: 14.sp,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            } else {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  Column(
-                    children: [
-                      AnimationBadge(),
-                      Expanded(
-                        child: Selector<BadgeSlotProvider, bool>(
-                            selector: (context, selectionProvider) =>
-                                selectionProvider.selectedBadges.isNotEmpty,
-                            builder: (context, isTransferEnabled, _) {
-                              return BadgeListView(
-                                isTransferEnabled: isTransferEnabled,
-                                badges: provider.savedBadgeCache,
-                                refreshBadgesCallback: (value) {
-                                  provider.savedBadgeCache.remove(value);
-                                  setState(() {});
-                                  return Future.value();
-                                },
-                              );
-                            }),
-                      ),
-                    ],
-                  ),
-                  Consumer<BadgeSlotProvider>(
-                    builder: (context, selectionProvider, _) {
-                      return Positioned(
-                        bottom: 10.h,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 200),
-                          opacity: selectionProvider.selectedBadges.isNotEmpty
-                              ? 1.0
-                              : 0.0,
-                          child: Container(
-                            width: 300.w,
-                            padding: EdgeInsets.symmetric(horizontal: 16.w),
-                            child: TextButton(
-                              onPressed: selectionProvider
-                                      .selectedBadges.isNotEmpty
-                                  ? () async {
-                                      final selectedBadges =
-                                          selectionProvider.selectedBadges;
-                                      List<Message> badgeDataList = [];
-
-                                      for (var badgeKey in selectedBadges) {
-                                        Map<String, dynamic> badgeData =
-                                            provider.savedBadgeCache
-                                                .firstWhere((element) =>
-                                                    element.key == badgeKey)
-                                                .value;
-
-                                        final message = Message.fromJson(
-                                            badgeData['messages'][0]);
-                                        badgeDataList.add(message);
-                                      }
-                                      while (badgeDataList.length < 8) {
-                                        badgeDataList.add(Message(text: []));
-                                      }
-                                      savedBadgeProvider.updateSelectionPreview(
-                                          selectedBadges,
-                                          provider.savedBadgeCache,
-                                          animationBadgeProvider);
-                                      final data =
-                                          Data(messages: badgeDataList);
-                                      runWithTransferDialog(
-                                        context,
-                                        () => badgeMessageProvider
-                                            .checkAndTransfer(
-                                                null,
-                                                null,
-                                                null,
-                                                null,
-                                                null,
-                                                null,
-                                                data.toJson(),
-                                                true,
-                                                context),
-                                      );
-                                    }
-                                  : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colorPrimary,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.small.r),
-                                ),
-                                padding: EdgeInsets.symmetric(vertical: 12.h),
-                              ),
-                              child: Text(
-                                l10n.transferButton,
-                                style: const TextStyle(
-                                  color: colorOnPrimary,
-                                  fontSize: 16.0,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              );
-            }
-          },
-        ),
-        key: const Key(savedBadgeScreen),
       ),
     );
   }

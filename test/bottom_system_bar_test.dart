@@ -76,7 +76,7 @@ void main() {
     await tester.longPress(find.byType(SaveBadgeCard).first);
     await tester.pump(const Duration(milliseconds: 300));
 
-    final button = find.widgetWithText(TextButton, 'Transfer');
+    final button = find.widgetWithText(FilledButton, 'Send 1 to badge');
     expect(tester.getRect(button).bottom, lessThanOrEqualTo(_visibleBottom));
 
     await tester.drag(find.byType(ListView), const Offset(0, -3000));

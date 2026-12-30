@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:io' show Platform;
-import 'dart:math' as math;
 
 import 'package:badgemagic/communication/completed_state.dart';
-import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/communication/ng_command_state.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/storage/badge_loader_helper.dart';
@@ -27,15 +24,13 @@ import 'package:badgemagic/providers/next_gen_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
-import 'package:badgemagic/theme/app_radius.dart';
+import 'package:badgemagic/view/widgets/badge_action_buttons.dart';
 import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
+import 'package:badgemagic/view/widgets/send_to_badge.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_bar.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_view.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
 import 'package:badgemagic/view/widgets/firmware_update_dialog.dart';
-import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
-import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
-import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
@@ -545,35 +540,6 @@ class _BadgeEditorState extends State<_BadgeEditor>
                     onGifSelected: _handleGifSelected,
                     selectedGifPath: _selectedGifPath,
                   );
-                  Widget actionButton({
-                    required String label,
-                    required bool primary,
-                    required Future<void> Function() onTap,
-                  }) {
-                    final double height = math.min(50.h, 54.0);
-                    return SizedBox(
-                      height: height,
-                      child: FilledButton.tonal(
-                        onPressed: onTap,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorSurfaceMuted,
-                          foregroundColor: colorTextStrong,
-                          elevation: 0,
-                          textStyle: TextStyle(
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.medium.r),
-                          ),
-                        ),
-                        child: Text(label),
-                      ),
-                    );
-                  }
-
                   final actionButtons = Consumer<AnimationBadgeProvider>(
                       builder: (context, animationProvider, _) {
                     final isSpecial = _showsSpecialAnimation;
@@ -825,49 +791,9 @@ class _BadgeEditorState extends State<_BadgeEditor>
                           ));
                     }
 
-                    return Row(
-                      children: [
-                        if (!isSpecial) ...[
-                          Expanded(
-                            child: actionButton(
-                              label: l10n.save,
-                              primary: false,
-                              onTap: _handleSave,
-                            ),
-                          ),
-                          SizedBox(width: 24.w),
-                        ],
-                        Expanded(
-                          child: actionButton(
-                            label: l10n.transferButton,
-                            primary: true,
-                            onTap: () async {
-                              final prefs =
-                                  await SharedPreferences.getInstance();
-                              final isUsbEnabled =
-                                  prefs.getBool('usb_transfer_enabled') ??
-                                      false;
-
-                              if (!context.mounted) return;
-
-                              if (isUsbEnabled) {
-                                _showTransferBottomSheet(context);
-                              } else {
-                                final finalState = await _showBleTransferDialog(
-                                    context, inlineImageProvider);
-                                if (finalState != null &&
-                                    finalState.isSuccess &&
-                                    finalState.isNextGen) {
-                                  animationProvider.setNgConnected(true,
-                                      manager: badgeData.deviceManager,
-                                      device: badgeData
-                                          .deviceManager?.connectedDevice);
-                                }
-                              }
-                            },
-                          ),
-                        ),
-                      ],
+                    return BadgeActionButtons(
+                      onSave: isSpecial ? null : _handleSave,
+                      onSend: () => _sendToBadge(context, inlineImageProvider),
                     );
                   });
 
@@ -982,51 +908,44 @@ class _BadgeEditorState extends State<_BadgeEditor>
     }
   }
 
-  Future<CompletedState?> _showBleTransferDialog(
-      BuildContext context, InlineImageProvider inlineImageProvider) async {
-    return runWithTransferDialog(
+  Future<void> _sendToBadge(
+      BuildContext context, InlineImageProvider inlineImageProvider) {
+    final isAnimation = animationProvider.isGifActive ||
+        (animationProvider.getAnimationIndex() ?? 0) >= 9;
+    return sendToBadge(
       context,
-      () => animationProvider.handleAnimationTransfer(
-        badgeData: badgeData,
-        inlineImageProvider: inlineImageProvider,
-        speedDialProvider: speedDialProvider,
-        flash: animationProvider.isEffectActive(FlashEffect()),
-        marquee: animationProvider.isEffectActive(MarqueeEffect()),
-        invert: animationProvider.isEffectActive(InvertLEDEffect()),
-        context: context,
-      ),
+      viaBluetooth: () => _transferViaBluetooth(context, inlineImageProvider),
+      usbPayload: isAnimation ? _animationPayload : _textPayload,
+      usbPayloadError: isAnimation
+          ? l10n.couldNotGenerateAnimationData
+          : l10n.pleaseEnterMessage,
     );
   }
 
-  Future<void> _sendViaUsb(
-      BuildContext context, UsbTransferProvider usbProvider) {
-    return runWithTransferDialog<void>(
-        context, () => _transferViaUsb(usbProvider));
+  Future<CompletedState?> _transferViaBluetooth(
+      BuildContext context, InlineImageProvider inlineImageProvider) async {
+    final state = await animationProvider.handleAnimationTransfer(
+      badgeData: badgeData,
+      inlineImageProvider: inlineImageProvider,
+      speedDialProvider: speedDialProvider,
+      flash: animationProvider.isEffectActive(FlashEffect()),
+      marquee: animationProvider.isEffectActive(MarqueeEffect()),
+      invert: animationProvider.isEffectActive(InvertLEDEffect()),
+      context: context,
+    );
+    if (state != null && state.isSuccess && state.isNextGen) {
+      animationProvider.setNgConnected(true,
+          manager: badgeData.deviceManager,
+          device: badgeData.deviceManager?.connectedDevice);
+    }
+    return state;
   }
 
-  Future<void> _transferViaUsb(UsbTransferProvider usbProvider) async {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    final dialogController = GetIt.instance<BleDialogController>();
-    final cancellation = TransferCancellation.startNew();
-    final int aniIndex = animationProvider.getAnimationIndex() ?? 0;
+  Future<List<int>?> _animationPayload() =>
+      animationProvider.generateAnimationUsbPayload(
+          badgeData, speedDialProvider.getOuterValue());
 
-    void fail(String message) {
-      if (cancellation.isCancelled) return;
-      dialogController.update(BleDialogStatus.error, message);
-    }
-
-    List<int>? generatedData;
-    if (animationProvider.isGifActive || aniIndex >= 9) {
-      generatedData = await animationProvider.generateAnimationUsbPayload(
-        badgeData,
-        speedDialProvider.getOuterValue(),
-      );
-      if (generatedData == null || generatedData.isEmpty) {
-        fail(l10n.couldNotGenerateAnimationData);
-        return;
-      }
-    } else {
-      generatedData = await animationProvider.generateLegacyPayload(
+  Future<List<int>?> _textPayload() => animationProvider.generateLegacyPayload(
         text: inlineImageController.text,
         flash: animationProvider.isEffectActive(FlashEffect()),
         marquee: animationProvider.isEffectActive(MarqueeEffect()),
@@ -1034,175 +953,6 @@ class _BadgeEditorState extends State<_BadgeEditor>
         speed: speedDialProvider.getOuterValue(),
         badgeData: badgeData,
       );
-      if (generatedData == null || generatedData.isEmpty) {
-        fail(l10n.pleaseEnterMessage);
-        return;
-      }
-    }
-
-    try {
-      bool connected = false;
-      const int maxAttempts = 40;
-      for (int attempt = 0; attempt < maxAttempts; attempt++) {
-        if (cancellation.isCancelled) return;
-        connected = await usbProvider.connectHid(silent: true);
-        if (connected) break;
-        if (attempt < maxAttempts - 1) {
-          await Future.delayed(const Duration(milliseconds: 300));
-        }
-      }
-
-      if (!connected) {
-        fail(l10n.noUsbBadgeFound);
-        return;
-      }
-
-      final success = await usbProvider.writeBytes(
-        generatedData,
-        silent: true,
-        isCancelled: () => cancellation.isCancelled,
-        onProgress: (progress) => dialogController.update(
-          BleDialogStatus.transferring,
-          l10n.transferring,
-          newProgress: progress,
-        ),
-      );
-      if (cancellation.isCancelled) return;
-      if (success) {
-        dialogController.update(
-            BleDialogStatus.success, l10n.transferSucceeded);
-      } else {
-        fail(l10n.usbTransferFailed);
-      }
-    } catch (e) {
-      debugPrint("Error USB: $e");
-      fail(l10n.usbTransferError);
-    }
-  }
-
-  void _showTransferBottomSheet(BuildContext context) {
-    final inlineImageProvider = context.read<InlineImageProvider>();
-    FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(AppRadius.large.r)),
-      ),
-      builder: (bottomSheetContext) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: 20.h,
-                bottom:
-                    MediaQuery.of(bottomSheetContext).viewInsets.bottom + 20.h,
-                left: 16.w,
-                right: 16.w,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40.w,
-                    height: 4.h,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(AppRadius.small.r),
-                    ),
-                  ),
-                  SizedBox(height: 16.h),
-                  Text(
-                    l10n.chooseTransferMethod,
-                    style: TextStyle(
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  SizedBox(height: 20.h),
-                  Consumer<UsbTransferProvider>(
-                    builder: (_, usbProvider, child) {
-                      Widget option({
-                        required String label,
-                        required IconData icon,
-                        required Color color,
-                        required Future<void> Function() onTap,
-                      }) {
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            GestureDetector(
-                              onTap: onTap,
-                              child: Container(
-                                width: 56.w,
-                                height: 56.w,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: color.withOpacity(0.1),
-                                  border: Border.all(color: color, width: 2),
-                                ),
-                                child: Icon(icon, size: 24.w, color: color),
-                              ),
-                            ),
-                            SizedBox(height: 6.h),
-                            Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 12.sp,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-
-                      final bool supportsUsb = Platform.isAndroid ||
-                          Platform.isWindows ||
-                          Platform.isLinux ||
-                          Platform.isMacOS;
-
-                      return Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 24.w,
-                        runSpacing: 16.h,
-                        children: [
-                          option(
-                            label: "Bluetooth",
-                            icon: Icons.bluetooth,
-                            color: colorAccent,
-                            onTap: () async {
-                              Navigator.pop(bottomSheetContext);
-                              _showBleTransferDialog(
-                                  context, inlineImageProvider);
-                            },
-                          ),
-                          if (supportsUsb)
-                            option(
-                              label: "USB HID",
-                              icon: Icons.usb,
-                              color: colorAccent,
-                              onTap: () async {
-                                Navigator.pop(bottomSheetContext);
-                                await _sendViaUsb(this.context, usbProvider);
-                              },
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                  SizedBox(height: 8.h),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 
   void _debouncedSavePreferences() {
     if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();

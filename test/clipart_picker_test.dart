@@ -156,6 +156,8 @@ void main() {
         .push(MaterialPageRoute(builder: (_) => const SaveBadgeScreen()));
     await settle(tester);
     for (final save in [false, true]) {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await settle(tester);
       await tester.tap(find.byIcon(Icons.edit));
       await settle(tester);
       final editor = tester.widget<BadgeTextInputField>(field).controller;
