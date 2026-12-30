@@ -15,12 +15,18 @@ class BadgeScanner extends ChangeNotifier {
 
   final BadgeScanMode mode;
   final Set<String> _allowedNames;
+
+  /// Finds only this badge, whatever its name is.
+  final String? onlyDeviceId;
   final Map<String, BleDevice> _badges = {};
   final Completer<bool> _firstBadge = Completer<bool>();
   StreamSubscription<BleDevice>? _subscription;
 
-  BadgeScanner({required this.mode, required List<String> allowedNames})
-      : _allowedNames = allowedNames
+  BadgeScanner({
+    required this.mode,
+    required List<String> allowedNames,
+    this.onlyDeviceId,
+  }) : _allowedNames = allowedNames
             .map((name) => name.trim().toLowerCase())
             .where((name) => name.isNotEmpty)
             .toSet() {
@@ -81,6 +87,7 @@ class BadgeScanner extends ChangeNotifier {
 
   bool _matches(BleDevice device) {
     if (!device.services.contains(serviceUuid)) return false;
+    if (onlyDeviceId != null) return device.deviceId == onlyDeviceId;
     return mode == BadgeScanMode.any ||
         _allowedNames.contains((device.name ?? '').trim().toLowerCase());
   }

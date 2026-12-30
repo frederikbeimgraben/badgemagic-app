@@ -201,6 +201,23 @@
   "chooseBadges": "Choose badges to send to",
   "chooseBadge": "Choose your badge",
   "unnamedBadge": "Unnamed badge",
+  "sendTo": "Send to:",
+  "change": "Change",
+  "askEveryTime": "Ask every time",
+  "askEveryTimeHint": "Choose from the badges nearby when you send",
+  "firstBadgeFound": "First badge found",
+  "firstBadgeFoundHint": "Quick if yours is the only badge around",
+  "badgesNearby": "Badges nearby",
+  "scanAgain": "Scan again",
+  "noBadgesNearby": "No badge found. Turn it on and put it in Bluetooth mode.",
+  "targetBadgeNotFound": "{name} was not found. Turn it on and put it in Bluetooth mode, or choose another badge under \"Send to\".",
+  "@targetBadgeNotFound": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "badgeOfTotal": "Badge {current} of {total}",
   "transferFailedForBadges": "Could not transfer to:\n{badges}",
   "@badgeOfTotal": {

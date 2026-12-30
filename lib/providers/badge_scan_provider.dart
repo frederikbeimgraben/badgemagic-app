@@ -3,16 +3,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum BadgeScanMode { any, specific }
 
+/// Which badge a transfer goes to.
+enum SendTarget {
+  /// The user chooses one or several badges for every transfer.
+  ask,
+
+  /// The first badge that answers.
+  first,
+
+  /// Always the same badge.
+  badge,
+}
+
 class BadgeScanProvider with ChangeNotifier {
   BadgeScanMode _mode = BadgeScanMode.any;
   List<String> _badgeNames = ['lsled', 'vblab'];
   Set<int> _selectedIndices = {};
+  SendTarget _sendTarget = SendTarget.ask;
+  ({String id, String name})? _targetBadge;
   bool _isLoaded = false;
   bool _isStreamingEnabled = false;
 
   BadgeScanMode get mode => _mode;
   List<String> get badgeNames => List.unmodifiable(_badgeNames);
   Set<int> get selectedIndices => Set.unmodifiable(_selectedIndices);
+  SendTarget get sendTarget => _sendTarget;
+
+  /// The badge that every transfer goes to, for [SendTarget.badge].
+  ({String id, String name})? get targetBadge => _targetBadge;
   bool get isLoaded => _isLoaded;
   bool get isStreamingEnabled => _isStreamingEnabled;
 
@@ -35,6 +53,21 @@ class BadgeScanProvider with ChangeNotifier {
       _badgeNames = storedNames;
     }
 
+    final targetId = prefs.getString('send_target_id');
+    if (targetId != null) {
+      _targetBadge =
+          (id: targetId, name: prefs.getString('send_target_name') ?? '');
+    }
+    final target =
+        SendTarget.values.asNameMap()[prefs.getString('send_target')];
+    // Without its badge the target would not lead anywhere.
+    if (target != null &&
+        (target == SendTarget.badge) == (_targetBadge != null)) {
+      _sendTarget = target;
+    } else {
+      _targetBadge = null;
+    }
+
     _isLoaded = true;
     notifyListeners();
   }
@@ -50,6 +83,24 @@ class BadgeScanProvider with ChangeNotifier {
     _mode = mode;
     _saveToPrefs();
     notifyListeners();
+  }
+
+  /// Sets where transfers go. [badge] is needed for [SendTarget.badge] only.
+  Future<void> setSendTarget(SendTarget target,
+      {({String id, String name})? badge}) async {
+    assert((target == SendTarget.badge) == (badge != null));
+    _sendTarget = target;
+    _targetBadge = badge;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    if (badge == null) {
+      await prefs.remove('send_target_id');
+      await prefs.remove('send_target_name');
+    } else {
+      await prefs.setString('send_target_id', badge.id);
+      await prefs.setString('send_target_name', badge.name);
+    }
+    await prefs.setString('send_target', target.name);
   }
 
   void setBadgeNames(List<String> names) {

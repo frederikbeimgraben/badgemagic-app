@@ -27,6 +27,7 @@ import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/view/widgets/badge_action_buttons.dart';
 import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
+import 'package:badgemagic/view/widgets/send_target.dart';
 import 'package:badgemagic/view/widgets/send_to_badge.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_bar.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_view.dart';
@@ -240,6 +241,14 @@ class _BadgeEditorState extends State<_BadgeEditor>
     if (transition != null) {
       animationProvider.setAnimationMode(animationMap[transition]);
     }
+    if (!animationProvider.isSceneActive) {
+      final hidden = _editorImages.hiddenText;
+      if (hidden != null && inlineImageController.text.isEmpty) {
+        _editorImages.restoreText();
+        animationProvider.setAnimationMode(animationMap[hidden.motion]);
+      }
+      _editorImages.hiddenText = null;
+    }
     if (effects != null) {
       animationProvider.removeEffect(effectMap[0]);
       animationProvider.removeEffect(effectMap[1]);
@@ -284,17 +293,20 @@ class _BadgeEditorState extends State<_BadgeEditor>
     ];
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_textKey, text);
+    // The hidden text is stored first and removed last, so that it cannot get
+    // lost if the app ends in between.
     if (hidden != null) {
       await prefs.setString(_hiddenTextKey, hidden.text);
       await prefs.setInt(_hiddenMotionKey, hidden.motion);
-    } else {
-      await prefs.remove(_hiddenTextKey);
-      await prefs.remove(_hiddenMotionKey);
     }
+    await prefs.setString(_textKey, text);
     await prefs.setInt(_speedKey, speed);
     await prefs.setInt(_transitionKey, motion);
     await prefs.setStringList(_effectsKey, effects);
+    if (hidden == null) {
+      await prefs.remove(_hiddenTextKey);
+      await prefs.remove(_hiddenMotionKey);
+    }
   }
 
   Future<void> _loadBadgeDataFromDisk(String badgeFilename) async {
@@ -436,6 +448,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
           _cachedText.trim().isNotEmpty) {
         inlineImageController.text = _cachedText;
       }
+      _cachedText = '';
       animationProvider.badgeAnimation(
         inlineImageController.text,
         _converters,
@@ -823,10 +836,14 @@ class _BadgeEditorState extends State<_BadgeEditor>
                           ));
                     }
 
-                    return BadgeActionButtons(
-                      onSave: isSpecial ? null : _handleSave,
-                      onSend: () => _sendToBadge(context, inlineImageProvider),
-                    );
+                    return Column(mainAxisSize: MainAxisSize.min, children: [
+                      const SendTargetLine(),
+                      BadgeActionButtons(
+                        onSave: isSpecial ? null : _handleSave,
+                        onSend: () =>
+                            _sendToBadge(context, inlineImageProvider),
+                      ),
+                    ]);
                   });
 
                   final buttonBar = Padding(

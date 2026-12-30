@@ -14,7 +14,8 @@ import 'package:universal_ble/universal_ble.dart';
 import 'base_ble_state.dart';
 import 'transfer_cancellation.dart';
 
-/// Searches for badges and lets the user choose which of them to send to.
+/// Searches for the badges to send to, and asks the user which ones to take
+/// unless a target was chosen before.
 class ScanState extends NormalBleState {
   final BadgeScanProvider scanSettings;
   final TransferCancellation cancellation;
@@ -33,9 +34,11 @@ class ScanState extends NormalBleState {
     if (cancellation.isCancelled) return null;
     bleDialogController.update(
         BleDialogStatus.searching, l10n.searchingDeviceBLE);
+    final target = scanSettings.targetBadge;
     final scanner = BadgeScanner(
       mode: scanSettings.mode,
       allowedNames: scanSettings.getSelectedBadgeNames(),
+      onlyDeviceId: target?.id,
     );
 
     try {
@@ -47,13 +50,19 @@ class ScanState extends NormalBleState {
       if (cancellation.isCancelled) return null;
       if (!found) {
         return CompletedState(
-            isSuccess: false, message: l10n.badgeNotFoundRetry);
+            isSuccess: false,
+            message: target == null
+                ? l10n.badgeNotFoundRetry
+                : l10n.targetBadgeNotFound(
+                    target.name.isEmpty ? target.id : target.name));
       }
 
-      final badges = await Future.any([
-        bleDialogController.chooseBadges(scanner),
-        cancellation.whenCancelled.then((_) => <BleDevice>[]),
-      ]);
+      final badges = scanSettings.sendTarget == SendTarget.ask
+          ? await Future.any([
+              bleDialogController.chooseBadges(scanner),
+              cancellation.whenCancelled.then((_) => <BleDevice>[]),
+            ])
+          : [scanner.badges.first];
       if (cancellation.isCancelled || badges.isEmpty) return null;
 
       for (final badge in badges) {

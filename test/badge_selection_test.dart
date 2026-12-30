@@ -10,6 +10,7 @@ import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/view/widgets/badge_picker.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:badgemagic/view/widgets/send_target.dart';
 import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,8 @@ class _FakeBle extends UniversalBlePlatform {
   final List<String> disconnects = [];
   Duration stopScanTime = Duration.zero;
   Duration availabilityTime = Duration.zero;
+  bool poweredOn = true;
+  bool canTurnOn = true;
   final Set<String> connected = {};
 
   /// The badges that were written to, in order and without repeats.
@@ -45,8 +48,13 @@ class _FakeBle extends UniversalBlePlatform {
     if (availabilityTime > Duration.zero) {
       await Future<void>.delayed(availabilityTime);
     }
-    return AvailabilityState.poweredOn;
+    return poweredOn
+        ? AvailabilityState.poweredOn
+        : AvailabilityState.poweredOff;
   }
+
+  @override
+  Future<bool> enableBluetooth() async => poweredOn = canTurnOn;
 
   @override
   Future<void> startScan(
@@ -191,6 +199,7 @@ void main() {
                         allowedNames: []),
                     child: const Text('Pick one'),
                   ),
+                  const SendTargetLine(),
                 ]),
               ),
             ),
@@ -524,5 +533,149 @@ void main() {
     await settle(tester);
     expect(dialog, findsNothing);
     expect(picked, isNull);
+  });
+
+  group('Send to', () {
+    final settings = GetIt.instance.get<BadgeScanProvider>;
+
+    Future<void> openTargets(WidgetTester tester) async {
+      await pumpApp(tester, 360);
+      await tester.tap(find.text('Change'));
+      await settle(tester);
+    }
+
+    Finder line(String name) => find.descendant(
+        of: find.byType(SendTargetLine),
+        matching: find.textContaining(name, findRichText: true));
+
+    testWidgets('a chosen badge gets every transfer', (tester) async {
+      await openTargets(tester);
+      expect(line('Ask every time'), findsOneWidget);
+      ble.advertise(badgeA);
+      ble.advertise(badgeB, name: 'Mine');
+      await settle(tester);
+      await tester.tap(find.text('Mine'));
+      await settle(tester);
+      expect(line('Mine'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(ble.scanning, isFalse);
+
+      await tester.tap(find.text('Send'));
+      await settle(tester);
+      ble.advertise(badgeA);
+      await settle(tester);
+      expect(ble.written, isEmpty);
+      ble.advertise(badgeB, name: 'Mine');
+      await settle(tester, seconds: 10);
+      expect(ble.written, [badgeB]);
+      expect(dialog, findsNothing);
+    });
+
+    testWidgets('a chosen badge is found whatever names are allowed',
+        (tester) async {
+      await pumpApp(tester, 360);
+      settings()
+        ..setMode(BadgeScanMode.specific)
+        ..setSendTarget(SendTarget.badge, badge: (id: badgeB, name: 'Mine'));
+      await tester.tap(find.text('Send'));
+      await settle(tester);
+      ble.advertise(badgeB, name: 'Renamed');
+      await settle(tester, seconds: 10);
+      expect(ble.written, [badgeB]);
+    });
+
+    testWidgets('a missing badge is named', (tester) async {
+      await pumpApp(tester, 360);
+      settings()
+          .setSendTarget(SendTarget.badge, badge: (id: badgeB, name: 'Mine'));
+      await tester.tap(find.text('Send'));
+      await settle(tester);
+      ble.advertise(badgeA);
+      await settle(tester, seconds: 17);
+      expect(find.textContaining('Mine was not found'), findsOneWidget);
+      expect(ble.written, isEmpty);
+    });
+
+    testWidgets('the first badge found is used if wanted', (tester) async {
+      await openTargets(tester);
+      await tester.tap(find.text('First badge found'));
+      await settle(tester);
+      await tester.tap(find.text('Send'));
+      await settle(tester);
+      ble.advertise(badgeB);
+      ble.advertise(badgeA);
+      await settle(tester, seconds: 10);
+      expect(ble.written, [badgeB]);
+    });
+
+    testWidgets('the choice is kept for the next start', (tester) async {
+      await pumpApp(tester, 360);
+      await settings()
+          .setSendTarget(SendTarget.badge, badge: (id: badgeB, name: 'Mine'));
+      final next = BadgeScanProvider();
+      await settle(tester);
+      expect(next.sendTarget, SendTarget.badge);
+      expect(next.targetBadge, (id: badgeB, name: 'Mine'));
+
+      await settings().setSendTarget(SendTarget.ask);
+      final last = BadgeScanProvider();
+      await settle(tester);
+      expect(last.sendTarget, SendTarget.ask);
+      expect(last.targetBadge, isNull);
+    });
+
+    testWidgets('a badge out of reach stays listed and can be left',
+        (tester) async {
+      await pumpApp(tester, 360);
+      settings()
+          .setSendTarget(SendTarget.badge, badge: (id: badgeB, name: 'Mine'));
+      await settle(tester);
+      await tester.tap(find.text('Change'));
+      await settle(tester, seconds: 16);
+      expect(find.text(badgeB), findsOneWidget);
+      expect(ble.scanning, isFalse);
+
+      await tester.tap(find.text('Scan again'));
+      await settle(tester);
+      expect(ble.scanning, isTrue);
+      ble.advertise(badgeB, name: 'Mine');
+      await settle(tester);
+      expect(find.text(badgeB), findsOneWidget);
+
+      await tester.tap(find.text('Ask every time'));
+      await settle(tester);
+      expect(settings().targetBadge, isNull);
+      expect(line('Ask every time'), findsOneWidget);
+    });
+
+    testWidgets('closing the list ends the search', (tester) async {
+      await openTargets(tester);
+      expect(ble.scanning, isTrue);
+      await tester.tapAt(const Offset(180, 10));
+      await settle(tester);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(ble.scanning, isFalse);
+      expect(settings().sendTarget, SendTarget.ask);
+    });
+
+    testWidgets('says that Bluetooth is off', (tester) async {
+      ble
+        ..poweredOn = false
+        ..canTurnOn = false;
+      await openTargets(tester);
+      expect(find.text('Please turn on Bluetooth'), findsOneWidget);
+      expect(ble.scanning, isFalse);
+      ble.canTurnOn = true;
+      await tester.tap(find.text('Scan again'));
+      await settle(tester);
+      expect(ble.scanning, isTrue);
+    });
+
+    testWidgets('a transfer goes on after Bluetooth was turned on',
+        (tester) async {
+      ble.poweredOn = false;
+      await search(tester);
+      expect(find.text(badgeA), findsOneWidget);
+    });
   });
 }

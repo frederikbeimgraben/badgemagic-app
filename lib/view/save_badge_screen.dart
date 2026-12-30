@@ -14,6 +14,7 @@ import 'package:badgemagic/view/widgets/badge_action_buttons.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/saved_badge_listview.dart';
+import 'package:badgemagic/view/widgets/send_target.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -226,12 +227,22 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
           : null,
       body: images.savedBadgeCache.isEmpty
           ? _buildEmptyMessage(l10n)
-          : BadgeListView(
-              badges: images.savedBadgeCache,
-              refreshBadgesCallback: (value) async {
-                images.savedBadgeCache.remove(value);
-                if (mounted) setState(() {});
-              },
+          : Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 4.h, 8.w, 0),
+                  child: const SendTargetLine(),
+                ),
+                Expanded(
+                  child: BadgeListView(
+                    badges: images.savedBadgeCache,
+                    refreshBadgesCallback: (value) async {
+                      images.savedBadgeCache.remove(value);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ),
+              ],
             ),
     );
   }

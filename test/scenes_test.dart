@@ -236,6 +236,21 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a scene that was not stored completely gives the text back',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'badge_text': '',
+      'badge_transition': 0,
+      'badge_hidden_text': 'Hello',
+      'badge_hidden_motion': 2,
+    });
+    await openCreate(tester, text: '');
+    expect(text(), 'Hello');
+    expect(animation.getAnimationIndex(), 2);
+    expect(images.hiddenText, isNull);
+    await close(tester);
+  });
+
   testWidgets('leaving at once keeps the draft', (tester) async {
     await openCreate(tester);
     images.getController().text = 'Newest';

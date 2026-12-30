@@ -1,6 +1,7 @@
 import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
+import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/view/about_us_screen.dart';
@@ -41,6 +42,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<InlineImageProvider>.value(value: images),
           ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+          ChangeNotifierProvider(create: (_) => BadgeScanProvider()),
         ],
         child: ScreenUtilInit(
           designSize: const Size(360, 690),
