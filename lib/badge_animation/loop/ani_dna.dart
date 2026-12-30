@@ -9,9 +9,6 @@ class DnaAnimation extends LoopAnimation {
   static const int _rungSpacing = 3;
 
   @override
-  String get label => 'DNA';
-
-  @override
   int get frameCount => _turnWidth;
 
   @override

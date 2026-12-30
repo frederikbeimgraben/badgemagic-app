@@ -1,4 +1,3 @@
-import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/messages.dart';
@@ -6,6 +5,7 @@ import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/others/app_logger.dart';
 import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 
 /// Columns per frame in the "animation" mode of the open badge firmware.
@@ -18,29 +18,25 @@ const int manufacturerFrameWidth = 48;
 /// Default Bluetooth name of badges with the open firmware.
 const String openFirmwareBadgeName = 'LED Badge Magic';
 
-/// Puts all frames of [animation] side by side into one message.
+/// Puts all [frames] side by side into one message.
 ///
 /// In its "animation" mode, the badge cuts the bitmap of a message into pieces
 /// of [frameWidth] columns and shows them one after the other. This allows more
 /// than the 8 frames that fit into the 8 messages of a transfer. It also plays
-/// them faster than messages in "fixed" mode.
-Message loopAnimationToMessage(
-  LoopAnimation animation,
+/// them faster than messages in "fixed" mode, and without a gap between them.
+Message framesToMessage(
+  List<List<List<bool>>> frames,
   Speed speed, {
   int frameWidth = openFirmwareFrameWidth,
   bool flash = false,
   bool marquee = false,
   bool invert = false,
 }) {
-  assert(animation.frameCount.isEven, 'See LoopAnimation.frameCount');
   final strip = List.generate(animationBadgeHeight, (_) => <bool>[]);
-  for (int i = 0; i < animation.frameCount; i++) {
-    final List<List<bool>> frame = blankFrame();
-    animation.drawFrame(i, frame);
-    if (invert) LoopAnimation.invert(frame);
+  for (final frame in _fillLastBlock(frames, frameWidth)) {
     for (int y = 0; y < animationBadgeHeight; y++) {
       strip[y]
-        ..addAll(frame[y])
+        ..addAll(invert ? frame[y].map((isLit) => !isLit) : frame[y])
         ..addAll(List.filled(frameWidth - animationBadgeWidth, false));
     }
   }
@@ -53,14 +49,26 @@ Message loopAnimationToMessage(
   );
 }
 
+/// The badge stores bitmaps in blocks of 8 columns, and an odd number of 44
+/// column frames does not fill the last block. The badge would show the rest of
+/// that block as an extra, nearly empty frame. So the frames are sent twice, or
+/// the last one is if there are too many.
+List<List<List<bool>>> _fillLastBlock(
+    List<List<List<bool>>> frames, int frameWidth) {
+  if (frames.length * frameWidth % 8 == 0) return frames;
+  return frames.length * 2 <= maxBadgeFrames
+      ? [...frames, ...frames]
+      : [...frames, frames.last];
+}
+
 /// Creates the data that is sent once the badge is connected, because the width
 /// of a frame depends on its firmware. Over USB the firmware is unknown, and the
 /// badge is taken for one with the open firmware.
-class LoopAnimationTransferManager extends DataTransferManager {
+class FrameTransferManager extends DataTransferManager {
   final Message Function(int frameWidth) createMessage;
 
   /// [data] has the frames for the open firmware, whatever the badge is.
-  LoopAnimationTransferManager(this.createMessage)
+  FrameTransferManager(this.createMessage)
       : super(Data(messages: [createMessage(openFirmwareFrameWidth)]));
 
   int get _frameWidth {
@@ -79,28 +87,31 @@ class LoopAnimationTransferManager extends DataTransferManager {
   }
 }
 
-Future<void> customTransferLoopAnimation(
-  LoopAnimation animation,
+Future<void> transferFrames(
+  List<List<List<bool>>> frames,
   Future<void> Function(DataTransferManager) transferData,
   Speed speed, {
   bool flash = false,
   bool marquee = false,
   bool invert = false,
   bool skipAdapterCheck = false,
-}) {
-  return sendAnimation(
-    label: animation.label,
-    createManager: () => LoopAnimationTransferManager(
-      (frameWidth) => loopAnimationToMessage(
-        animation,
+}) async {
+  if (!skipAdapterCheck && !await checkAdapterState()) return;
+
+  logger.i('Starting animation transfer (${frames.length} frames)...');
+  try {
+    await transferData(FrameTransferManager(
+      (frameWidth) => framesToMessage(
+        frames,
         speed,
         frameWidth: frameWidth,
         flash: flash,
         marquee: marquee,
         invert: invert,
       ),
-    ),
-    transferData: transferData,
-    skipAdapterCheck: skipAdapterCheck,
-  );
+    ));
+    logger.i('Animation transfer completed successfully!');
+  } catch (e, st) {
+    logger.e('Animation transfer failed: $e\n$st');
+  }
 }

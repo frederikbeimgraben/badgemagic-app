@@ -12,14 +12,9 @@ abstract class LoopAnimation extends BadgeAnimation {
   static const int _slowestStepMicroseconds = 200000;
   static const int _speedLevels = 8;
 
-  /// Name of the animation in the logs.
-  String get label;
-
   /// Number of frames before the animation repeats.
   ///
-  /// It must be even for the open badge firmware: the badge stores bitmaps in blocks of 8 columns, and an
-  /// odd number of 44 column frames does not fill the last block. The badge
-  /// would show the rest of that block as an extra, nearly empty frame.
+  /// It should be even. See the transfer for how an odd number is sent.
   int get frameCount;
 
   /// Lights the pixels of [frame], from 0 to [frameCount] - 1, on the blank

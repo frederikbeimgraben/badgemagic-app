@@ -1,9 +1,16 @@
+import 'package:badgemagic/badge_animation/ani_cupid.dart';
+import 'package:badgemagic/badge_animation/ani_fish.dart';
+import 'package:badgemagic/badge_animation/ani_equalizer.dart';
+import 'package:badgemagic/badge_animation/ani_pacman.dart';
+import 'package:badgemagic/badge_animation/animation_abstract.dart';
+import 'package:badgemagic/badge_animation/loop/ani_snake.dart';
 import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
 import 'package:badgemagic/badge_effect/invert_led_effect.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/speed.dart';
+import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
-import 'package:badgemagic/others/custom_transfers/loop_transfer.dart';
+import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
@@ -33,7 +40,7 @@ List<List<List<bool>>> framesShownByBadge(List<int> payload,
   });
 }
 
-List<List<bool>> preview(LoopAnimation animation, int index) {
+List<List<bool>> preview(BadgeAnimation animation, int index) {
   final canvas = blankFrame();
   animation.processAnimation(
       animationBadgeHeight, animationBadgeWidth, index, blankFrame(), canvas);
@@ -48,7 +55,7 @@ void main() {
   });
 
   for (final animation in animations) {
-    group(animation.label, () {
+    group('${animation.runtimeType}', () {
       final frames =
           List.generate(animation.frameCount, (i) => preview(animation, i));
 
@@ -66,8 +73,8 @@ void main() {
       });
 
       test('is shown by the badge exactly like in the preview', () {
-        final data =
-            Data(messages: [loopAnimationToMessage(animation, Speed.eight)]);
+        final data = Data(
+            messages: [framesToMessage(badgeFrames(animation)!, Speed.eight)]);
         final payload = DataToByteArrayConverter()
             .convert(data)
             .expand((chunk) => chunk)
@@ -88,7 +95,8 @@ void main() {
     final provider = AnimationBadgeProvider();
     addTearDown(provider.dispose);
 
-    for (final animation in animations) {
+    final older = [for (int i = 9; i <= 19; i++) animationMap[i]!];
+    for (final animation in [...animations, ...older]) {
       provider.setAnimationMode(animation);
       expect(provider.isSpecialAnimationSelected(), isTrue);
 
@@ -96,9 +104,82 @@ void main() {
           await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 3);
 
       expect(payload![8], 0x25, reason: 'speed 2, mode "animation"');
-      expect(framesShownByBadge(payload),
-          List.generate(animation.frameCount, (i) => preview(animation, i)));
+      final frames = badgeFrames(animation)!;
+      expect(framesShownByBadge(payload).take(frames.length), frames);
     }
+  });
+
+  group('older animations', () {
+    final older = [for (int i = 9; i <= 21; i++) animationMap[i]!];
+
+    List<List<List<bool>>> shown(List<List<List<bool>>> frames, int width) {
+      final data = Data(
+          messages: [framesToMessage(frames, Speed.eight, frameWidth: width)]);
+      final payload = DataToByteArrayConverter()
+          .convert(data)
+          .expand((chunk) => chunk)
+          .toList();
+      expect(payload[8], 0x75, reason: 'speed 7, mode "animation"');
+      expect(payload.sublist(18, 32), everyElement(0), reason: 'one message');
+      return framesShownByBadge(payload, frameWidth: width);
+    }
+
+    test('are shown without gaps', () {
+      for (final animation in older) {
+        final frames = badgeFrames(animation)!;
+        expect(frames.length, inInclusiveRange(4, maxBadgeFrames));
+        expect(shown(frames, 48), frames, reason: '$animation');
+        if (animation is CupidAnimation) {
+          // An odd number of frames that is too large to be sent twice.
+          expect(shown(frames, 44), [...frames, frames.last]);
+        } else {
+          expect(shown(frames, 44), frames, reason: '$animation');
+        }
+      }
+    });
+
+    test('repeat like the preview', () {
+      for (int i = 9; i <= 20; i++) {
+        final animation = animationMap[i]!;
+        // Their previews have details that repeat later, or never.
+        if (animation is PacmanClassicAnimation ||
+            animation is FishAnimation ||
+            animation is EqualizerAnimation) {
+          continue;
+        }
+        final frames = badgeFrames(animation)!;
+        final previews = List.generate(400, (j) => preview(animation, j));
+        final start = List.generate(100, (j) => 200 + j).firstWhere(
+            (j) => List.generate(frames.length, (k) => k).every(
+                (k) => previews[j + k].toString() == frames[k].toString()),
+            orElse: () => -1);
+        expect(start, isNot(-1), reason: '$animation');
+        expect(
+            previews.sublist(start + frames.length, start + 2 * frames.length),
+            frames,
+            reason: '$animation');
+      }
+    });
+
+    test('the firmware still draws the text animations', () {
+      for (int i = 0; i <= 8; i++) {
+        expect(badgeFrames(animationMap[i]!), isNull);
+      }
+    });
+
+    test('a GIF with few or many frames fits', () {
+      List<List<bool>> numbered(int number) =>
+          blankFrame()..[number ~/ 44][number % 44] = true;
+
+      final three = List.generate(3, numbered);
+      expect(shown(three, 44), [...three, ...three]);
+      expect(shown(three, 48), three);
+
+      final many = limitFrames(List.generate(100, numbered));
+      expect(many.length, maxBadgeFrames);
+      expect(many.first, numbered(0));
+      expect(shown(many, 44), many);
+    });
   });
 
   test('a badge with the manufacturer firmware gets frames of 48 columns',
@@ -109,8 +190,9 @@ void main() {
 
     Future<List<int>> payloadFor(LoopAnimation animation, String? badgeName,
         {required bool isNextGen}) async {
-      final manager = LoopAnimationTransferManager((frameWidth) =>
-          loopAnimationToMessage(animation, Speed.one, frameWidth: frameWidth));
+      final manager = FrameTransferManager((frameWidth) => framesToMessage(
+          badgeFrames(animation)!, Speed.one,
+          frameWidth: frameWidth));
       manager.connectedDevice = BleDevice(deviceId: 'id', name: badgeName);
       manager.isNextGenBadge = isNextGen;
       final chunks = await manager.generateDataChunk();
@@ -139,7 +221,7 @@ void main() {
   test('effects are sent', () {
     final animation = animations.first;
     final data = Data(messages: [
-      loopAnimationToMessage(animation, Speed.one,
+      framesToMessage(badgeFrames(animation)!, Speed.one,
           flash: true, marquee: true, invert: true)
     ]);
     final payload = DataToByteArrayConverter()
@@ -156,7 +238,7 @@ void main() {
   testWidgets('the preview follows the speed dial and the invert effect',
       (tester) async {
     final provider = AnimationBadgeProvider();
-    final snake = animations.singleWhere((a) => a.label == 'Snake');
+    final snake = animations.singleWhere((a) => a is SnakeAnimation);
     provider.calculateDuration(8);
     provider.setAnimationMode(snake);
 

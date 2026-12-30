@@ -5,7 +5,8 @@ import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/communication/write_state.dart';
 import 'package:badgemagic/models/speed.dart';
-import 'package:badgemagic/others/custom_transfers/loop_transfer.dart';
+import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
+import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/service_locator.dart';
@@ -61,8 +62,9 @@ void main() {
         () => BleDialogController());
 
     final snake = SnakeAnimation();
-    final manager = LoopAnimationTransferManager((frameWidth) =>
-        loopAnimationToMessage(snake, Speed.eight, frameWidth: frameWidth));
+    final manager = FrameTransferManager((frameWidth) => framesToMessage(
+        badgeFrames(snake)!, Speed.eight,
+        frameWidth: frameWidth));
 
     // One manager for all badges: nothing of the last badge may stick.
     for (final id in ['open 1', 'manufacturer', 'open 2']) {

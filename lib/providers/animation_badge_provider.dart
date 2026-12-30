@@ -51,8 +51,8 @@ import 'package:universal_ble/universal_ble.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/badge_animation/ani_gif.dart';
-import 'package:badgemagic/others/custom_transfers/gif_transfer.dart';
-import 'package:badgemagic/others/custom_transfers/loop_transfer.dart';
+import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
+import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 
 Map<int, BadgeAnimation?> animationMap = {
   0: LeftAnimation(),
@@ -120,7 +120,6 @@ class AnimationBadgeProvider extends ChangeNotifier {
     _isGif = true;
     _animationIndex = 0;
     _currentAnimation = GifBadgeAnimation(frames);
-    _animationSpeed = 150000;
     _timer?.cancel();
     startTimer();
     notifyListeners();
@@ -143,30 +142,26 @@ class AnimationBadgeProvider extends ChangeNotifier {
     setAnimationMode(LeftAnimation());
   }
 
+  /// Whether the app draws the frames that the badge shows, instead of the
+  /// firmware drawing them from a text.
+  bool get _isDrawnByApp => isGifActive || isSpecialAnimationSelected();
+
   void calculateDuration(int speed) {
-    final bool isLoopSpeedChanged =
-        speed != _speedLevel && _currentAnimation is LoopAnimation;
+    final Duration oldDuration = _frameDuration;
     _speedLevel = speed;
-    int idx = getAnimationIndex() ?? 0;
-    int newSpeed;
-    if (idx == 9 ||
-        idx == 10 ||
-        idx == 11 ||
-        idx == 12 ||
-        idx == 20 ||
-        idx == 21) {
-      newSpeed = aniSpeedStrategy(speed - 1);
-    } else {
-      const int originalBase = 200000;
-      const int minSpeed = 25000;
-      newSpeed = originalBase - ((speed - 1) * (originalBase - minSpeed) ~/ 8);
-    }
-    if (newSpeed != _animationSpeed || isLoopSpeedChanged) {
-      _animationSpeed = newSpeed;
+    const int originalBase = 200000;
+    const int minSpeed = 25000;
+    _animationSpeed =
+        originalBase - ((speed - 1) * (originalBase - minSpeed) ~/ 8);
+    if (_frameDuration != oldDuration) {
       _timer?.cancel();
       startTimer();
     }
   }
+
+  Duration get _frameDuration => _isDrawnByApp
+      ? LoopAnimation.frameDuration(_speedLevel)
+      : Duration(microseconds: _animationSpeed);
 
   List<List<bool>> _newGrid =
       List.generate(11, (i) => List.generate(44, (j) => false));
@@ -250,10 +245,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
   }
 
   void startTimer() {
-    final Duration frameDuration = _currentAnimation is LoopAnimation
-        ? LoopAnimation.frameDuration(_speedLevel)
-        : Duration(microseconds: _animationSpeed);
-    _timer = Timer.periodic(frameDuration, (Timer timer) {
+    _timer = Timer.periodic(_frameDuration, (Timer timer) {
       renderGrid(getNewGrid());
       if (_currentAnimation is CupidAnimation) {
         int frameLimit =
@@ -431,8 +423,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
     _currentAnimation.processAnimation(
         badgeHeight, badgeWidth, _animationIndex, newGrid, canvas);
     // The text of the other animations is already inverted in newGrid.
-    if (_currentAnimation is LoopAnimation &&
-        isEffectActive(InvertLEDEffect())) {
+    if (_isDrawnByApp && isEffectActive(InvertLEDEffect())) {
       LoopAnimation.invert(canvas);
     }
 
@@ -455,67 +446,32 @@ class AnimationBadgeProvider extends ChangeNotifier {
     required BuildContext context,
   }) async {
     final int selectedSpeed = speedDialProvider.getOuterValue();
-    CompletedState? transferResult;
     Future<void> sink(DataTransferManager manager) =>
         badgeData.transferData(manager, context: context);
 
-    if (isGifActive) {
-      await customTransferGifAnimation(sink, _gifFrames!, selectedSpeed);
-      return null;
-    }
-    final BadgeAnimation animation = _currentAnimation;
-    if (animation is LoopAnimation) {
-      await customTransferLoopAnimation(
-          animation, sink, speedMap[selectedSpeed] ?? Speed.one,
+    final List<List<List<bool>>>? frames = _framesForBadge();
+    if (frames != null) {
+      await transferFrames(frames, sink, speedMap[selectedSpeed] ?? Speed.one,
           flash: flash, marquee: marquee, invert: invert);
       return null;
     }
     final int aniIndex = getAnimationIndex() ?? 0;
-    if (aniIndex == 9) {
-      await transferPacmanAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 10) {
-      await transferChevronAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 11) {
-      await transferDiamondAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 12) {
-      await transferBrokenHeartsAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 13) {
-      await transferCupidAnimation(badgeData, selectedSpeed, sink: sink);
-      setAnimationMode(CupidAnimation());
-      _animationIndex = 0;
-      if (_timer == null || !_timer!.isActive) startTimer();
-    } else if (aniIndex == 14) {
-      await transferFeetAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 15) {
-      await transferFishAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 16) {
-      await transferDiagonalAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 17) {
-      await transferEmergencyAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 18) {
-      await transferBeatingHeartsAnimation(badgeData, selectedSpeed,
-          sink: sink);
-    } else if (aniIndex == 19) {
-      await transferFireworksAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 20) {
-      await transferEqualizerAnimation(badgeData, selectedSpeed, sink: sink);
-    } else if (aniIndex == 21) {
-      await transferCycleAnimation(badgeData, selectedSpeed, sink: sink);
-    } else {
-      transferResult = await badgeData.checkAndTransfer(
-        inlineImageProvider.getController().text,
-        flash,
-        marquee,
-        invert,
-        selectedSpeed,
-        modeValueMap[aniIndex],
-        null,
-        false,
-        context,
-      );
-    }
-    return transferResult;
+    return badgeData.checkAndTransfer(
+      inlineImageProvider.getController().text,
+      flash,
+      marquee,
+      invert,
+      selectedSpeed,
+      modeValueMap[aniIndex],
+      null,
+      false,
+      context,
+    );
   }
+
+  /// The frames to send, or null if the firmware draws the animation itself.
+  List<List<List<bool>>>? _framesForBadge() =>
+      isGifActive ? limitFrames(_gifFrames!) : badgeFrames(_currentAnimation);
 
   Future<void> sendDirectLegacyUpdate({
     required String text,
@@ -760,80 +716,13 @@ class AnimationBadgeProvider extends ChangeNotifier {
       }
     }
 
-    if (isGifActive && _gifFrames != null) {
-      await transferGifAnimation(badgeData, _gifFrames!, speedLevel,
-          sink: capture, skipAdapterCheck: true);
-      return payload;
-    }
-
-    final BadgeAnimation animation = _currentAnimation;
-    if (animation is LoopAnimation) {
-      await customTransferLoopAnimation(
-          animation, capture, speedMap[speedLevel] ?? Speed.one,
-          flash: isEffectActive(FlashEffect()),
-          marquee: isEffectActive(MarqueeEffect()),
-          invert: isEffectActive(InvertLEDEffect()),
-          skipAdapterCheck: true);
-      return payload;
-    }
-
-    final int aniIndex = getAnimationIndex() ?? 0;
-    switch (aniIndex) {
-      case 9:
-        await transferPacmanAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 10:
-        await transferChevronAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 11:
-        await transferDiamondAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 12:
-        await transferBrokenHeartsAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 13:
-        await transferCupidAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 14:
-        await transferFeetAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 15:
-        await transferFishAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 16:
-        await transferDiagonalAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 17:
-        await transferEmergencyAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 18:
-        await transferBeatingHeartsAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 19:
-        await transferFireworksAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 20:
-        await transferEqualizerAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      case 21:
-        await transferCycleAnimation(badgeData, speedLevel,
-            sink: capture, skipAdapterCheck: true);
-        break;
-      default:
-        return null;
-    }
+    final List<List<List<bool>>>? frames = _framesForBadge();
+    if (frames == null) return null;
+    await transferFrames(frames, capture, speedMap[speedLevel] ?? Speed.one,
+        flash: isEffectActive(FlashEffect()),
+        marquee: isEffectActive(MarqueeEffect()),
+        invert: isEffectActive(InvertLEDEffect()),
+        skipAdapterCheck: true);
     return payload;
   }
 }

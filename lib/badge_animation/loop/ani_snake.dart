@@ -45,9 +45,6 @@ class SnakeAnimation extends LoopAnimation {
   }
 
   @override
-  String get label => 'Snake';
-
-  @override
   int get frameCount => _path.length ~/ _cellsPerFrame;
 
   @override

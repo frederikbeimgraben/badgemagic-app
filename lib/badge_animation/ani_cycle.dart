@@ -6,7 +6,6 @@ class CycleAnimation extends BadgeAnimation {
   static const int badgeWidth = 44;
   static const int cycleHeight = 11;
   static const int cycleWidth = 20;
-  static const int framesPerCycle = 8;
   static const int previewFramesPerCycle = 64;
 
   static final List<List<int>> cycleMatrix = [
@@ -22,28 +21,6 @@ class CycleAnimation extends BadgeAnimation {
     [0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0],
     [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0]
   ];
-
-  List<List<List<bool>>> transferFrames() {
-    List<List<List<bool>>> frames = [];
-
-    List<int> transferFrameIndices = [12, 15, 17, 18, 45, 47, 49, 50];
-
-    for (int i = 0; i < transferFrameIndices.length; i++) {
-      int animationIndex = transferFrameIndices[i];
-
-      List<List<bool>> canvas =
-          List.generate(badgeHeight, (_) => List.filled(badgeWidth, false));
-
-      int cycleX = _calculateCycleX(animationIndex);
-      int cycleY = 0 + _calculateWheelBounce(animationIndex);
-
-      _drawCycle(canvas, cycleY, cycleX,
-          flip: _shouldFlipCycle(animationIndex));
-
-      frames.add(canvas);
-    }
-    return frames;
-  }
 
   @override
   void processAnimation(
