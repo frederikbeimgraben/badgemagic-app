@@ -1,8 +1,10 @@
+import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class FontProvider extends ChangeNotifier {
   String? _selectedFont;
+  BadgeTextSize _textSize = BadgeTextSize.medium;
   final List<String> availableFonts = const [
     'Roboto',
     'Open Sans',
@@ -20,7 +22,20 @@ class FontProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  BadgeTextSize get textSize => _textSize;
+
+  void changeTextSize(BadgeTextSize newSize) {
+    if (_textSize == newSize) return;
+    _textSize = newSize;
+    notifyListeners();
+  }
+
   TextStyle get selectedTextStyle {
+    final style = _mediumTextStyle;
+    return style.copyWith(fontSize: style.fontSize! * _textSize.fontScale);
+  }
+
+  TextStyle get _mediumTextStyle {
     const baseStyle = TextStyle(fontSize: 12, color: Colors.black);
     if (_selectedFont == null) return baseStyle;
 
