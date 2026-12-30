@@ -99,6 +99,20 @@ void main() {
           ['7070707070202000707000']);
     });
 
+    test('moves an emoji that does not fit to the next frame', () async {
+      final converters = Converters();
+      expect(await converters.messageTohex('HHHHH👍|', false),
+          await converters.messageTohex('HHHHH|👍|', false));
+      expect(await converters.messageTohex('😀😀😀😀|', false),
+          await converters.messageTohex('😀😀😀|😀|', false));
+      // Without frames, the message scrolls and is not split.
+      expect(await converters.messageTohex('😀😀😀😀', false), hasLength(7));
+    });
+
+    test('accepts emojis between angle brackets', () async {
+      expect(await Converters().messageTohex('<😀😀>', false), isNotEmpty);
+    });
+
     test('puts emojis on their own animation frames', () async {
       final frames = await Converters().messageTohex('😀|❤️', false);
       expect(frames, hasLength(12));

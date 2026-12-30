@@ -29,6 +29,9 @@ class Converters {
 
   static final Map<String, List<List<bool>>> _characterCache = {};
 
+  /// A clipart in the message text, such as `<<07>>`.
+  static final RegExp _placeholder = RegExp(r'<<(\d\d)>>');
+
   List<List<int>> _buildClipartMatrix(List<List<int>> imageData) {
     imageData = ClipartImageProcessor.normalizeClipartHeight(imageData);
     imageData = ClipartImageProcessor.trimEmptyPadding(imageData);
@@ -267,13 +270,12 @@ class Converters {
       String currentText = '';
       int i = 0;
       while (i < text.length) {
-        if (text[i] == '<' && i + 5 < text.length && text[i + 5] == '>') {
+        if (_placeholder.matchAsPrefix(text, i) case final match?) {
           if (currentText.isNotEmpty) {
             segments.add({'type': 'text', 'content': currentText});
             currentText = '';
           }
-          segments.add(
-              {'type': 'image', 'index': int.parse(text[i + 2] + text[i + 3])});
+          segments.add({'type': 'image', 'index': int.parse(match.group(1)!)});
           i += 6;
         } else if (BadgeEmojis.matchAt(text, i) case final match?) {
           if (currentText.isNotEmpty) {
@@ -330,6 +332,13 @@ class Converters {
           final imageData = await _loadSegmentImage(segment);
           final clipartMatrix = _buildClipartMatrix(imageData);
           if (clipartMatrix.isEmpty) continue;
+          final usedWidth = combinedMatrix[0].length - frameStartCol;
+          if (hasFrameBreak &&
+              usedWidth > 0 &&
+              usedWidth + clipartMatrix[0].length > 44) {
+            _padMatrixToNextFrame(combinedMatrix);
+            frameStartCol = combinedMatrix[0].length;
+          }
           for (int row = 0; row < 11; row++) {
             combinedMatrix[row].addAll(clipartMatrix[row].map((v) => v == 1));
           }
@@ -423,13 +432,12 @@ class Converters {
 
     int i = 0;
     while (i < text.length) {
-      if (text[i] == '<' && i + 5 < text.length && text[i + 5] == '>') {
+      if (_placeholder.matchAsPrefix(text, i) case final match?) {
         if (currentText.isNotEmpty) {
           segments.add({'type': 'text', 'content': currentText});
           currentText = '';
         }
-        segments.add(
-            {'type': 'image', 'index': int.parse(text[i + 2] + text[i + 3])});
+        segments.add({'type': 'image', 'index': int.parse(match.group(1)!)});
         i += 6;
       } else if (BadgeEmojis.matchAt(text, i) case final match?) {
         if (currentText.isNotEmpty) {
@@ -485,6 +493,13 @@ class Converters {
         final imageData = await _loadSegmentImage(segment);
         final clipartMatrix = _buildClipartMatrix(imageData);
         if (clipartMatrix.isEmpty) continue;
+        final usedWidth = combinedMatrix[0].length - frameStartCol;
+        if (hasFrameBreak &&
+            usedWidth > 0 &&
+            usedWidth + clipartMatrix[0].length > 44) {
+          _padMatrixToNextFrame(combinedMatrix);
+          frameStartCol = combinedMatrix[0].length;
+        }
         for (int row = 0; row < 11; row++) {
           combinedMatrix[row].addAll(clipartMatrix[row].map((v) => v == 1));
         }
