@@ -246,7 +246,12 @@ void main() {
   testWidgets('The tabs keep their space while a badge is connected',
       (tester) async {
     await pumpMain(tester);
-    for (final height in [600.0, 684.0, 720.0, 770.0]) {
+    for (final (height, canStream) in [
+      for (final canStream in [false, true])
+        for (final height in [600.0, 684.0, 720.0, 770.0, 850.0, 900.0])
+          (height, canStream)
+    ]) {
+      GetIt.instance<BadgeScanProvider>().setStreamingEnabled(canStream);
       tester.view.physicalSize = Size(360, height);
       await settle(tester);
       final badge = tester
@@ -258,7 +263,7 @@ void main() {
       expect(find.byTooltip('Disconnect'), findsOneWidget);
       expect(tester.getSize(find.byType(TabBarView)).height,
           greaterThanOrEqualTo(200),
-          reason: 'at $height');
+          reason: 'at $height, mirroring $canStream');
       badge.setNgConnected(false);
       await settle(tester);
     }

@@ -555,8 +555,15 @@ class _BadgeEditorState extends State<_BadgeEditor>
                   final isNgConnected =
                       context.select<AnimationBadgeProvider, bool>(
                           (provider) => provider.isNgConnected);
+                  final canStream = context.select<BadgeScanProvider, bool>(
+                      (settings) => settings.isStreamingEnabled);
+                  final minHeight = !isNgConnected
+                      ? 560
+                      : canStream
+                          ? 820
+                          : 650;
                   final bool isHeightConstrained =
-                      layoutConstraints.maxHeight < (isNgConnected ? 650 : 560);
+                      layoutConstraints.maxHeight < minHeight;
 
                   final badgePreview = Center(
                     child: ConstrainedBox(
