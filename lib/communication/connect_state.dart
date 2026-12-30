@@ -29,6 +29,7 @@ class ConnectState extends RetryBleState {
   @override
   Future<BleState?> processState() async {
     final deviceId = scanResult.deviceId;
+    if (cancellation.isCancelled) return _aborted();
     try {
       try {
         await UniversalBle.disconnect(deviceId);
@@ -38,13 +39,21 @@ class ConnectState extends RetryBleState {
         logger.d("No existing connection to disconnect");
       }
 
-      await UniversalBle.connect(deviceId);
+      if (cancellation.isCancelled) return _aborted();
+      // Connecting can take a minute, so do not wait for it after a cancel.
+      await Future.any([
+        UniversalBle.connect(deviceId),
+        cancellation.whenCancelled,
+      ]);
+      if (cancellation.isCancelled) return await _abandonConnection(deviceId);
 
       final connectionState = await UniversalBle.getConnectionState(deviceId);
 
       if (connectionState != BleConnectionState.connected) {
         throw Exception("Failed to connect to the device");
       }
+
+      if (cancellation.isCancelled) return await _abandonConnection(deviceId);
 
       logger.d("Device connected successfully");
       bleDialogController.update(
@@ -76,11 +85,24 @@ class ConnectState extends RetryBleState {
       );
       return await writeState.process();
     } catch (e) {
+      if (cancellation.isCancelled) return _aborted();
       // Not an error yet: the last failed attempt ends in a CompletedState.
       bleDialogController.update(
           BleDialogStatus.connecting, l10n.connexionFailed);
       rethrow;
     }
+  }
+
+  BleState _aborted() =>
+      CompletedState(isSuccess: false, message: l10n.transferAborted);
+
+  Future<BleState> _abandonConnection(String deviceId) async {
+    try {
+      await UniversalBle.disconnect(deviceId);
+    } catch (e) {
+      logger.w('Could not disconnect $deviceId: $e');
+    }
+    return _aborted();
   }
 
   static Future<void> stopAllBleOperations() async {

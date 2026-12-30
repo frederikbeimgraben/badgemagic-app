@@ -109,9 +109,10 @@ class BadgeMessageProvider {
   /// Lets the user choose badges, then calls [sendToBadge] for each of them.
   Future<CompletedState?> _transferToChosenBadges(
       BuildContext context, SendToBadge sendToBadge) async {
+    final cancellation = TransferCancellation.startNew();
     BleState? state = ScanState(
       scanSettings: Provider.of<BadgeScanProvider>(context, listen: false),
-      cancellation: TransferCancellation.startNew(),
+      cancellation: cancellation,
       sendToBadge: sendToBadge,
     );
     DateTime now = DateTime.now();
@@ -120,6 +121,8 @@ class BadgeMessageProvider {
     while (state != null) {
       lastState = state;
       state = await state.process();
+      // The dialog may already show the next transfer.
+      if (cancellation.isCancelled) return null;
     }
 
     logger.d("Time to transfer data: ${DateTime.now().difference(now)}");
@@ -159,11 +162,16 @@ class BadgeMessageProvider {
         return result;
       }
 
-      savedPin = null;
+      // Without a connection the PIN was not used, so it may still be right.
+      if (manager.connectedDevice != null) savedPin = null;
       isHardwareUnlocked = false;
 
       // Closing the PIN dialog also skips the remaining badges.
-      if (manager.cancelledByUser) cancellation.cancel();
+      if (manager.cancelledByUser) {
+        GetIt.instance<BleDialogController>()
+            .update(BleDialogStatus.error, l10n.transferCanceledByUser);
+        cancellation.cancel();
+      }
       if (cancellation.isCancelled) return result;
       if (attempt < maxAttempts) {
         await Future.delayed(const Duration(milliseconds: 1500));

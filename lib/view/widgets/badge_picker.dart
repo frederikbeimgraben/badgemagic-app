@@ -130,16 +130,15 @@ Future<BleDevice?> showBadgePickerDialog(
   return showDialog<BleDevice>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _BadgePickerDialog(
-      scanner: BadgeScanner(mode: mode, allowedNames: allowedNames),
-    ),
+    builder: (_) => _BadgePickerDialog(mode: mode, allowedNames: allowedNames),
   );
 }
 
 class _BadgePickerDialog extends StatefulWidget {
-  final BadgeScanner scanner;
+  final BadgeScanMode mode;
+  final List<String> allowedNames;
 
-  const _BadgePickerDialog({required this.scanner});
+  const _BadgePickerDialog({required this.mode, required this.allowedNames});
 
   @override
   State<_BadgePickerDialog> createState() => _BadgePickerDialogState();
@@ -147,7 +146,10 @@ class _BadgePickerDialog extends StatefulWidget {
 
 class _BadgePickerDialogState extends State<_BadgePickerDialog> {
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
+  late final BadgeScanner _scanner =
+      BadgeScanner(mode: widget.mode, allowedNames: widget.allowedNames);
   String? _selected;
+  bool _closing = false;
   bool _found = false;
   String? _error;
 
@@ -159,20 +161,20 @@ class _BadgePickerDialogState extends State<_BadgePickerDialog> {
 
   @override
   void dispose() {
-    widget.scanner.stop();
+    _scanner.stop();
     super.dispose();
   }
 
   Future<void> _search() async {
     String? error;
     try {
-      await widget.scanner.start();
-      if (!await widget.scanner.waitForBadge()) error = l10n.badgeNotFoundRetry;
+      await _scanner.start();
+      if (!await _scanner.waitForBadge()) error = l10n.badgeNotFoundRetry;
     } catch (e) {
       logger.e('Exception during scanning: $e');
       error = l10n.scanError;
     }
-    if (error != null) await widget.scanner.stop();
+    if (error != null) await _scanner.stop();
     if (!mounted) return;
     setState(() {
       _found = error == null;
@@ -181,53 +183,58 @@ class _BadgePickerDialogState extends State<_BadgePickerDialog> {
   }
 
   Future<void> _confirm() async {
-    final badge = widget.scanner.badges
-        .firstWhere((badge) => badge.deviceId == _selected);
+    // A second tap would close the screen below as well.
+    setState(() => _closing = true);
+    final badge =
+        _scanner.badges.firstWhere((badge) => badge.deviceId == _selected);
     // The scan has to end before the caller connects.
-    await widget.scanner.stop();
+    await _scanner.stop();
     if (mounted) Navigator.of(context).pop(badge);
   }
 
   @override
   Widget build(BuildContext context) {
     final labels = MaterialLocalizations.of(context);
-    return AlertDialog(
-      backgroundColor: colorSurface,
-      surfaceTintColor: colorTransparent,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.large)),
-      content: _found
-          ? BadgePicker(
-              scanner: widget.scanner,
-              selected: {if (_selected != null) _selected!},
-              onToggle: (deviceId) => setState(() => _selected = deviceId),
-              multiple: false,
-            )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_error == null)
-                  const CircularProgressIndicator(color: indicatorColor)
-                else
-                  const Icon(Icons.error_outline_rounded,
-                      size: 36, color: colorError),
-                const SizedBox(height: 16),
-                Text(_error ?? l10n.searchingDeviceBLE,
-                    textAlign: TextAlign.center),
-              ],
+    return PopScope(
+        canPop: !_closing,
+        child: AlertDialog(
+          backgroundColor: colorSurface,
+          surfaceTintColor: colorTransparent,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.large)),
+          content: _found
+              ? BadgePicker(
+                  scanner: _scanner,
+                  selected: {if (_selected != null) _selected!},
+                  onToggle: (deviceId) => setState(() => _selected = deviceId),
+                  multiple: false,
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_error == null)
+                      const CircularProgressIndicator(color: indicatorColor)
+                    else
+                      const Icon(Icons.error_outline_rounded,
+                          size: 36, color: colorError),
+                    const SizedBox(height: 16),
+                    Text(_error ?? l10n.searchingDeviceBLE,
+                        textAlign: TextAlign.center),
+                  ],
+                ),
+          actions: [
+            TextButton(
+              onPressed: _closing ? null : () => Navigator.of(context).pop(),
+              child: Text(_error == null
+                  ? labels.cancelButtonLabel
+                  : labels.okButtonLabel),
             ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-              _error == null ? labels.cancelButtonLabel : labels.okButtonLabel),
-        ),
-        if (_found)
-          TextButton(
-            onPressed: _selected == null ? null : _confirm,
-            child: Text(labels.continueButtonLabel),
-          ),
-      ],
-    );
+            if (_found)
+              TextButton(
+                onPressed: _selected == null || _closing ? null : _confirm,
+                child: Text(labels.continueButtonLabel),
+              ),
+          ],
+        ));
   }
 }

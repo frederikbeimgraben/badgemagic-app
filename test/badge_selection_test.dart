@@ -7,6 +7,7 @@ import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/view/widgets/badge_picker.dart';
+import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
 import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -21,6 +22,9 @@ class _FakeBle extends UniversalBlePlatform {
   bool scanning = false;
   final Set<String> unreachable = {};
   final Set<String> nextGen = {};
+  final Set<String> failingWrites = {};
+  final Set<String> hanging = {};
+  Duration stopScanTime = Duration.zero;
   final Set<String> connected = {};
 
   /// The badges that were written to, in order and without repeats.
@@ -42,13 +46,19 @@ class _FakeBle extends UniversalBlePlatform {
       scanning = true;
 
   @override
-  Future<void> stopScan() async => scanning = false;
+  Future<void> stopScan() async {
+    if (scanning && stopScanTime > Duration.zero) {
+      await Future<void>.delayed(stopScanTime);
+    }
+    scanning = false;
+  }
 
   @override
   Future<void> connect(String deviceId,
       {Duration? connectionTimeout,
       bool autoConnect = false,
       ConnectionPlatformConfig? platformConfig}) async {
+    if (hanging.contains(deviceId)) return;
     final reachable = !unreachable.contains(deviceId);
     if (reachable) connected.add(deviceId);
     updateConnection(deviceId, reachable);
@@ -82,6 +92,7 @@ class _FakeBle extends UniversalBlePlatform {
       String characteristic,
       Uint8List value,
       BleOutputProperty bleOutputProperty) async {
+    if (failingWrites.contains(deviceId)) throw Exception('write failed');
     if (!written.contains(deviceId)) written.add(deviceId);
   }
 
@@ -298,6 +309,83 @@ void main() {
     expect(find.text('OK'), findsOneWidget);
   });
 
+  testWidgets('A cancelled transfer does not disturb the next one',
+      (tester) async {
+    ble.unreachable.add(badgeA);
+    await search(tester);
+    await tester.tap(find.text(badgeA));
+    await tester.pump();
+    await tester.tap(transfer);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+
+    await tester.tap(find.text('Send'));
+    await settle(tester);
+    ble.advertise(badgeB);
+    await settle(tester, seconds: 10);
+    expect(find.text(badgeB), findsOneWidget);
+
+    await tester.tap(find.text(badgeB));
+    await tester.pump();
+    await tester.tap(transfer);
+    await settle(tester, seconds: 10);
+    expect(ble.written, [badgeB]);
+    expect(dialog, findsNothing);
+  });
+
+  testWidgets('Cancel does not wait for a badge that does not answer',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'secure_connection_pin': true});
+    ble.hanging.add(badgeA);
+    await search(tester);
+    await tester.tap(find.text(badgeA));
+    await tester.pump();
+    await tester.tap(transfer);
+    await settle(tester, seconds: 3);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester, seconds: 3);
+    // The badge answers after all.
+    ble.connected.add(badgeA);
+    ble.updateConnection(badgeA, true);
+    await settle(tester, seconds: 3);
+
+    expect(dialog, findsNothing);
+    expect(ble.written, isEmpty);
+  });
+
+  testWidgets('A Next-Gen badge that fails is disconnected', (tester) async {
+    ble.nextGen.add(badgeA);
+    ble.failingWrites.add(badgeA);
+    await search(tester);
+    ble.advertise(badgeB);
+    await settle(tester);
+    await tester.tap(find.text(badgeA));
+    await tester.tap(find.text(badgeB));
+    await tester.pump();
+    await tester.tap(transfer);
+    await settle(tester, seconds: 20);
+
+    expect(ble.written, [badgeB]);
+    expect(ble.connected, isEmpty);
+  });
+
+  testWidgets('A long list of failed badges fits on the screen',
+      (tester) async {
+    await search(tester);
+    await tester.tap(find.text(badgeA));
+    await tester.pump();
+    GetIt.instance<BleDialogController>().update(
+        BleDialogStatus.error, List.filled(40, 'LSLED ($badgeA)').join('\n'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(dialog, findsNothing);
+    expect(ble.scanning, isFalse);
+  });
+
   testWidgets('Cancel in the list stops the search and sends nothing',
       (tester) async {
     await search(tester);
@@ -348,6 +436,24 @@ void main() {
 
     expect(picked?.deviceId, badgeB);
     expect(ble.scanning, isFalse);
+  });
+
+  testWidgets('Tapping twice in the firmware picker closes only the picker',
+      (tester) async {
+    ble.stopScanTime = const Duration(milliseconds: 300);
+    await search(tester, button: 'Pick one');
+    await tester.tap(find.text(badgeA));
+    await tester.pump();
+    final confirm = find.widgetWithText(TextButton, 'Continue');
+    await tester.tap(confirm);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(confirm);
+    await tester.tap(find.text('Cancel'));
+    await tester.binding.handlePopRoute();
+    await settle(tester, seconds: 2);
+
+    expect(picked?.deviceId, badgeA);
+    expect(find.text('Pick one'), findsOneWidget);
   });
 
   testWidgets('The firmware picker says when no badge is found',

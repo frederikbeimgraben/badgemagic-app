@@ -124,7 +124,8 @@ class _TransferDialogState extends State<_TransferDialog> {
                   )
                 : SizedBox(
                     width: 180.w,
-                    child: Column(
+                    child: SingleChildScrollView(
+                        child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (failed) ...[
@@ -162,7 +163,7 @@ class _TransferDialogState extends State<_TransferDialog> {
                           ),
                         ],
                       ],
-                    ),
+                    )),
                   ),
             actionsAlignment: MainAxisAlignment.center,
             actions: [
@@ -173,7 +174,7 @@ class _TransferDialogState extends State<_TransferDialog> {
                       TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
                 ),
                 onPressed: () {
-                  if (!failed) ConnectState.stopAllBleOperations();
+                  ConnectState.stopAllBleOperations();
                   Navigator.of(context).pop();
                 },
                 child: Text(
