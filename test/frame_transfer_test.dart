@@ -63,7 +63,7 @@ class _CapturingBadgeData extends BadgeMessageProvider {
 
   @override
   Future<CompletedState?> transferData(DataTransferManager manager,
-      {BuildContext? context}) async {
+      {BuildContext? context, TransferCancellation? cancellation}) async {
     this.manager = manager;
     return null;
   }

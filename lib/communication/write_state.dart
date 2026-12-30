@@ -27,6 +27,7 @@ class WriteState extends NormalBleState {
   static const Duration _postDisconnectDelay = Duration(milliseconds: 500);
 
   bool verifiedNextGen = false;
+  bool _keepConnection = false;
 
   WriteState({
     required this.manager,
@@ -63,7 +64,7 @@ class WriteState extends NormalBleState {
     const Duration tickInterval = Duration(milliseconds: 16);
 
     final Timer progressTimer = Timer.periodic(tickInterval, (_) {
-      if (displayedProgress < targetProgress) {
+      if (!cancellation.isCancelled && displayedProgress < targetProgress) {
         displayedProgress =
             (displayedProgress + smoothingStep).clamp(0.0, targetProgress);
 
@@ -128,6 +129,7 @@ class WriteState extends NormalBleState {
 
       if (cancellation.isCancelled) return _handleAbortedState();
 
+      _keepConnection = verifiedNextGen;
       return CompletedState(
         isSuccess: true,
         message: l10n.transferSucceeded,
@@ -135,18 +137,13 @@ class WriteState extends NormalBleState {
       );
     } catch (e) {
       logger.e("Transfer failed: $e");
-      if (!cancellation.isCancelled) {
-        bleDialogController.update(
-          BleDialogStatus.error,
-          l10n.transferFailed,
-        );
-      }
+      // The CompletedState reports the error, other badges may still follow.
       rethrow;
     } finally {
       progressTimer.cancel();
-      if (!verifiedNextGen) {
+      if (!_keepConnection) {
         try {
-          logger.d("Disconnecting from legacy device after write...");
+          logger.d("Disconnecting after write...");
           await _safeDisconnect(deviceId);
         } catch (e) {
           logger.e("Error during disconnect: $e");

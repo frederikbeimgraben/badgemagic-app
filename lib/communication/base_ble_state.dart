@@ -52,6 +52,7 @@ abstract class RetryBleState extends BleState {
 
     return CompletedState(
         isSuccess: false,
-        message: lastException?.toString() ?? l10n.unknownError);
+        message: lastException?.toString().replaceFirst('Exception: ', '') ??
+            l10n.unknownError);
   }
 }

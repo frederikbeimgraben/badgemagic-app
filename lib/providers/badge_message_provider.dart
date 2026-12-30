@@ -2,10 +2,12 @@ import 'dart:io';
 import 'dart:async';
 import 'package:badgemagic/communication/base_ble_state.dart';
 import 'package:badgemagic/communication/completed_state.dart';
+import 'package:badgemagic/communication/connect_state.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/communication/scan_state.dart';
+import 'package:badgemagic/communication/send_state.dart';
 import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/messages.dart';
@@ -95,37 +97,89 @@ class BadgeMessageProvider {
   Future<CompletedState?> transferData(
     DataTransferManager manager, {
     BuildContext? context,
-  }) async {
-    final cancellation = TransferCancellation.startNew();
-    deviceManager = manager;
-    final scanProvider = context != null
-        ? Provider.of<BadgeScanProvider>(context, listen: false)
-        : null;
+    TransferCancellation? cancellation,
+  }) {
+    return _transferToChosenBadges(
+      context!,
+      cancellation ?? TransferCancellation.current,
+      (badge, cancellation) =>
+          _sendToBadge(badge, manager, cancellation, context),
+    );
+  }
 
-    final BleState initialState = ScanState(
-        cancellation: cancellation,
-        manager: manager,
-        mode: scanProvider?.mode ?? BadgeScanMode.any,
-        allowedNames: scanProvider?.getSelectedBadgeNames() ?? <String>[],
-        context: context!);
-
-    BleState? state = initialState;
+  /// Lets the user choose badges, then calls [sendToBadge] for each of them.
+  Future<CompletedState?> _transferToChosenBadges(BuildContext context,
+      TransferCancellation cancellation, SendToBadge sendToBadge) async {
+    BleState? state = ScanState(
+      scanSettings: Provider.of<BadgeScanProvider>(context, listen: false),
+      cancellation: cancellation,
+      sendToBadge: sendToBadge,
+    );
     DateTime now = DateTime.now();
-    dynamic lastState;
+    BleState? lastState;
 
     while (state != null) {
       lastState = state;
       state = await state.process();
+      // The dialog may already show the next transfer.
+      if (cancellation.isCancelled) return null;
     }
 
     logger.d("Time to transfer data: ${DateTime.now().difference(now)}");
     logger.d(".......Data transfer completed.......");
 
-    if (lastState is CompletedState) {
-      return lastState;
-    }
+    return lastState is CompletedState ? lastState : null;
+  }
 
-    return null;
+  Future<CompletedState> _sendToBadge(
+      BleDevice badge,
+      DataTransferManager manager,
+      TransferCancellation cancellation,
+      BuildContext context) async {
+    deviceManager = manager;
+    manager.clearConnectedDevice();
+    final result = await ConnectState(
+      cancellation: cancellation,
+      scanResult: badge,
+      manager: manager,
+      context: context,
+    ).process();
+    return result as CompletedState;
+  }
+
+  Future<CompletedState> _sendToBadgeWithPin(BleDevice badge, Data data,
+      TransferCancellation cancellation, BuildContext context) async {
+    final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    const maxAttempts = 3;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      final manager =
+          RawDataTransferManager(pin: savedPin ?? '', textData: data);
+      final result = await _sendToBadge(badge, manager, cancellation, context);
+
+      if (result.isSuccess) {
+        savedPin = manager.pin;
+        isHardwareUnlocked = true;
+        return result;
+      }
+
+      // Without a connection the PIN was not used, so it may still be right.
+      if (manager.connectedDevice != null && !cancellation.isCancelled) {
+        savedPin = null;
+      }
+      isHardwareUnlocked = false;
+
+      // Closing the PIN dialog also skips the remaining badges.
+      if (manager.cancelledByUser) {
+        GetIt.instance<BleDialogController>()
+            .update(BleDialogStatus.error, l10n.transferCanceledByUser);
+        cancellation.cancel();
+      }
+      if (cancellation.isCancelled) return result;
+      if (attempt < maxAttempts) {
+        await Future.delayed(const Duration(milliseconds: 1500));
+      }
+    }
+    return CompletedState(isSuccess: false, message: l10n.transferFailed);
   }
 
   Future<CompletedState?> checkAndTransfer(
@@ -139,6 +193,8 @@ class BadgeMessageProvider {
       bool isSavedBadge,
       BuildContext context,
       {TextStyle? textStyle}) async {
+    // Taken before the first await, a later transfer has its own token.
+    final cancellation = TransferCancellation.current;
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     final bleDialogController = GetIt.instance<BleDialogController>();
 
@@ -201,46 +257,17 @@ class BadgeMessageProvider {
           text, flash, marq, isInverted, speedMap[speed], mode, jsonData);
     }
 
+    if (!context.mounted) return null;
     if (usePin) {
-      const maxAttempts = 3;
-      for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-        final combinedManager =
-            RawDataTransferManager(pin: savedPin ?? '', textData: data);
-
-        CompletedState? result;
-        try {
-          result = await transferData(combinedManager, context: context);
-        } catch (e) {
-          logger.e("Transfer attempt $attempt failed with exception: $e");
-          result = null;
-        }
-
-        final bool success = result?.isSuccess ?? false;
-
-        if (success) {
-          savedPin = combinedManager.pin;
-          isHardwareUnlocked = true;
-          return result;
-        }
-
-        savedPin = null;
-        isHardwareUnlocked = false;
-
-        if (combinedManager.cancelledByUser) {
-          bleDialogController.update(
-              BleDialogStatus.error, l10n.transferCanceledByUser);
-          return null;
-        }
-        if (attempt < maxAttempts) {
-          await Future.delayed(const Duration(milliseconds: 1500));
-        }
-      }
-      bleDialogController.update(BleDialogStatus.error, l10n.transferFailed);
-      return null;
+      return await _transferToChosenBadges(
+        context,
+        cancellation,
+        (badge, cancellation) =>
+            _sendToBadgeWithPin(badge, data, cancellation, context),
+      );
     }
 
-    DataTransferManager manager = DataTransferManager(data);
-    if (!context.mounted) return null;
-    return await transferData(manager, context: context);
+    return await transferData(DataTransferManager(data),
+        context: context, cancellation: cancellation);
   }
 }
