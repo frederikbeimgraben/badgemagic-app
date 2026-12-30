@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// Keeps the emojis a badge can show and replaces all others with a space.
 class EmojiInputFormatter extends TextInputFormatter {
   static final RegExp _emojiRegex = RegExp(
-    r'(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\udc00-\udfff]|\ud83d[\udc00-\udfff]|\ud83e[\udc00-\udfff]|[\uFE00-\uFE0F])',
+    r'(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\udc00-\udfff]|\ud83d[\udc00-\udfff]|\ud83e[\udc00-\udfff]|[\uFE00-\uFE0F])+',
   );
 
   final VoidCallback onUnsupported;

@@ -81,6 +81,7 @@ void main() {
     test('keeps letters that are followed by a joiner', () {
       expect(type('\u06cc\u200c\u062e').text, '\u06cc \u062e');
       expect(type('a\ufe0fb').text, 'a b');
+      expect(type('1\ufe0f\u20e3').text, '1 ');
     });
 
     test('drops half an emoji without a warning', () {

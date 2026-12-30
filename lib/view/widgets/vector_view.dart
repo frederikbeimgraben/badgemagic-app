@@ -47,6 +47,8 @@ const List<List<String>> _clipartGroups = [
 const Set<String> _hiddenDuplicateAssets = {
   'assets/vectors/clip_arrow_left.svg',
   'assets/vectors/clip_thumbs_up.SVG',
+  // Replaced by the 📷 drawing. Saved badges can still refer to it.
+  'assets/vectors/clip_camera.SVG',
 };
 
 List<int> _groupRank(String assetPath) {
