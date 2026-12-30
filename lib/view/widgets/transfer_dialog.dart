@@ -33,12 +33,17 @@ Future<T?> runWithTransferDialog<T>(
   controller.update(BleDialogStatus.searching, l10n.searchingDeviceBLE);
   controller.step.value = null;
 
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) =>
-        _TransferDialog(controller: controller, transfer: cancellation),
-  ).whenComplete(() => _markClosed(cancellation));
+  try {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          _TransferDialog(controller: controller, transfer: cancellation),
+    ).whenComplete(() => _markClosed(cancellation));
+  } catch (_) {
+    _markClosed(cancellation);
+    rethrow;
+  }
 
   try {
     return await transfer();

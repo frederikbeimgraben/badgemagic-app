@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:badgemagic/l10n/app_localizations.dart';
@@ -26,6 +27,7 @@ class _FakeBle extends UniversalBlePlatform {
   final Set<String> hanging = {};
   final List<String> disconnects = [];
   Duration stopScanTime = Duration.zero;
+  Duration availabilityTime = Duration.zero;
   final Set<String> connected = {};
 
   /// The badges that were written to, in order and without repeats.
@@ -38,8 +40,12 @@ class _FakeBle extends UniversalBlePlatform {
   }
 
   @override
-  Future<AvailabilityState> getBluetoothAvailabilityState() async =>
-      AvailabilityState.poweredOn;
+  Future<AvailabilityState> getBluetoothAvailabilityState() async {
+    if (availabilityTime > Duration.zero) {
+      await Future<void>.delayed(availabilityTime);
+    }
+    return AvailabilityState.poweredOn;
+  }
 
   @override
   Future<void> startScan(
@@ -391,17 +397,46 @@ void main() {
     expect(ble.scanning, isFalse);
   });
 
-  testWidgets('A double tap starts one transfer only', (tester) async {
+  testWidgets('A second transfer is refused while the dialog is open',
+      (tester) async {
     await pumpApp(tester, 360);
-    await tester.tap(find.text('Send'));
-    await tester.tap(find.text('Send'));
-    await settle(tester);
-    ble.advertise(badgeA);
+    final context = tester.element(find.text('Send'));
+    final running = Completer<String>();
+    final first = runWithTransferDialog(context, () => running.future);
+    var secondStarted = false;
+    final second = await runWithTransferDialog(context, () async {
+      secondStarted = true;
+      return 'second';
+    });
     await settle(tester);
 
+    expect(second, isNull);
+    expect(secondStarted, isFalse);
     expect(dialog, findsOneWidget);
-    expect(find.text(badgeA), findsOneWidget);
+    running.complete('first');
+    expect(await first, 'first');
+
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    await tester.tap(find.text('Send'));
+    await settle(tester);
+    expect(dialog, findsOneWidget);
     expect(ble.scanning, isTrue);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+  });
+
+  testWidgets('Cancel before the scan has started prevents it', (tester) async {
+    ble.availabilityTime = const Duration(seconds: 2);
+    await pumpApp(tester, 360);
+    await tester.tap(find.text('Send'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ble.scanning, isFalse);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester, seconds: 4);
+
+    expect(dialog, findsNothing);
+    expect(ble.scanning, isFalse);
   });
 
   testWidgets('Cancel in the list stops the search and sends nothing',
