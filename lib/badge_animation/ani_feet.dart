@@ -8,8 +8,6 @@ class FeetAnimation extends BadgeAnimation {
   static const int verticalSpacing = 0;
   static const int stride = 6;
 
-  static final int frameCount = 20;
-
   static final List<List<bool>> foot = [
     [false, false, false, false, false, false, true],
     [false, false, false, true, true, false, false],

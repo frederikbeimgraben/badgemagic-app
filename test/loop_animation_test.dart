@@ -12,11 +12,13 @@ import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
+import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:image/image.dart' as img;
 import 'package:universal_ble/universal_ble.dart';
 
 /// Reads a payload like a badge does in its "animation" mode: the bitmap is cut
@@ -139,6 +141,7 @@ void main() {
     });
 
     test('repeat like the preview', () {
+      // Cycle (21) has fewer frames than its preview.
       for (int i = 9; i <= 20; i++) {
         final animation = animationMap[i]!;
         // Their previews have details that repeat later, or never.
@@ -258,6 +261,76 @@ void main() {
     expect(provider.getPaintGrid(), inverted);
 
     provider.dispose();
+  });
+
+  final gif = List.generate(3, (i) => blankFrame()..[i][i] = true);
+
+  test('a GIF is sent as frames, until another animation is selected',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    setupLocator();
+    addTearDown(GetIt.instance.reset);
+    final provider = AnimationBadgeProvider();
+    addTearDown(provider.dispose);
+
+    provider.playGif(gif);
+    final payload =
+        await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 8);
+    expect(payload![8], 0x75, reason: 'speed 7, mode "animation"');
+    expect(framesShownByBadge(payload), [...gif, ...gif]);
+
+    final feet = animationMap[14]!;
+    provider.setAnimationMode(feet);
+    final next =
+        await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 8);
+    expect(framesShownByBadge(next!), badgeFrames(feet));
+  });
+
+  testWidgets('older animations and GIFs follow the speed dial and invert',
+      (tester) async {
+    final provider = AnimationBadgeProvider();
+    final chevron = animationMap[10]!;
+    final starts = <void Function(), List<List<List<bool>>>>{
+      () => provider.setAnimationMode(chevron): badgeFrames(chevron)!,
+      () => provider.playGif(gif): gif,
+    };
+    for (final MapEntry(key: start, value: frames) in starts.entries) {
+      provider.calculateDuration(8);
+      start();
+      await tester.pump(const Duration(milliseconds: 2 * 125));
+      expect(provider.getPaintGrid(), frames[1]);
+
+      provider.calculateDuration(1);
+      await tester.pump(const Duration(milliseconds: 999));
+      expect(provider.getPaintGrid(), frames[1]);
+
+      provider.addEffect(InvertLEDEffect());
+      await tester.pump(const Duration(milliseconds: 1));
+      final inverted = [
+        for (final row in frames[2]) [...row]
+      ];
+      LoopAnimation.invert(inverted);
+      expect(provider.getPaintGrid(), inverted);
+      provider.clearAllEffects();
+    }
+    provider.dispose();
+  });
+
+  test('a GIF is centred on the badge', () {
+    final image = img.Image(width: 44, height: 11);
+    for (int x = 0; x < 4; x++) {
+      image.setPixelRgb(x, 5, 255, 255, 255);
+    }
+    final row = ImageUtils().decodeGifFramesToBool(img.encodeGif(image))[0][5];
+    expect([
+      for (int x = 0; x < row.length; x++)
+        if (row[x]) x
+    ], [
+      20,
+      21,
+      22,
+      23
+    ]);
   });
 
   test('the preview runs at the speed of the badge', () {

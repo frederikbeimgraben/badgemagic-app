@@ -2,14 +2,20 @@ import 'dart:typed_data';
 
 import 'package:badgemagic/badge_animation/loop/ani_snake.dart';
 import 'package:badgemagic/communication/completed_state.dart';
+import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/communication/write_state.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
+import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/others/localization_service.dart';
+import 'package:badgemagic/providers/animation_badge_provider.dart';
+import 'package:badgemagic/providers/badge_message_provider.dart';
+import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
+import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -41,11 +47,26 @@ class _FakeBle extends UniversalBlePlatform {
   }
 
   @override
+  Future<AvailabilityState> getBluetoothAvailabilityState() async =>
+      AvailabilityState.poweredOn;
+
+  @override
   Future<void> disconnect(String deviceId) async =>
       updateConnection(deviceId, false);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CapturingBadgeData extends BadgeMessageProvider {
+  DataTransferManager? manager;
+
+  @override
+  Future<CompletedState?> transferData(DataTransferManager manager,
+      {BuildContext? context}) async {
+    this.manager = manager;
+    return null;
+  }
 }
 
 void main() {
@@ -87,5 +108,46 @@ void main() {
       expect(payload[16] << 8 | payload[17], snake.frameCount * frameWidth ~/ 8,
           reason: id);
     }
+  });
+
+  testWidgets('older animations and GIFs are sent with speed and effects',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    UniversalBle.setInstance(_FakeBle());
+    UniversalBle.queueType = QueueType.none;
+    setupLocator();
+    addTearDown(GetIt.instance.reset);
+    await GetIt.instance<LocalizationService>().init(const Locale('en'));
+    GetIt.instance.registerLazySingleton<BleDialogController>(
+        () => BleDialogController());
+    await tester.pumpWidget(const SizedBox());
+
+    final provider = AnimationBadgeProvider();
+    final dial = SpeedDialProvider(provider)..setDialValue(3);
+    final feet = animationMap[14]!;
+    final gif = List.generate(4, (i) => blankFrame()..[i][i] = true);
+    final starts = <void Function(), List<List<List<bool>>>>{
+      () => provider.setAnimationMode(feet): badgeFrames(feet)!,
+      () => provider.playGif(gif): gif,
+    };
+    for (final MapEntry(key: start, value: frames) in starts.entries) {
+      start();
+      final badgeData = _CapturingBadgeData();
+      await provider.handleAnimationTransfer(
+        badgeData: badgeData,
+        inlineImageProvider: GetIt.instance<InlineImageProvider>(),
+        speedDialProvider: dial,
+        flash: true,
+        marquee: false,
+        invert: true,
+        context: tester.element(find.byType(SizedBox)),
+      );
+
+      final sent = badgeData.manager!.data.messages.single;
+      final expected = framesToMessage(frames, Speed.three,
+          flash: true, marquee: false, invert: true);
+      expect(sent.toJson(), expected.toJson());
+    }
+    provider.dispose();
   });
 }

@@ -39,6 +39,7 @@ List<List<List<bool>>>? badgeFrames(BadgeAnimation animation) {
         count: CupidAnimation.frameCount(
             animationBadgeWidth, animationBadgeHeight)),
     FeetAnimation() => _draw(FeetAnimation(), count: 8),
+    // The sparkles repeat after 15 of these only in the preview.
     FishAnimation() =>
       _draw(FishAnimation(), count: FishAnimation.framesPerCycle),
     EmergencyAnimation() =>
@@ -50,6 +51,7 @@ List<List<List<bool>>>? badgeFrames(BadgeAnimation animation) {
         count: 3 * FireworksAnimation.hardwareFrameCount),
     // Random, so any number of frames will do.
     EqualizerAnimation() => _draw(EqualizerAnimation(), count: 24),
+    // Longer than the badge can play, so it rides faster than in the preview.
     CycleAnimation() => limitFrames(
         _draw(CycleAnimation(), count: CycleAnimation.previewFramesPerCycle)),
     _ => null,
