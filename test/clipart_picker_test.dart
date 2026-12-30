@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 
@@ -271,6 +272,19 @@ void main() {
   testWidgets('Picker fits on a small screen', (tester) async {
     await pumpHome(tester, screen: const Size(320, 480));
     await openPicker(tester);
+    expect(tester.takeException(), isNull);
+    await closeApp(tester);
+  });
+
+  testWidgets('Text size menu changes the size of the badge text',
+      (tester) async {
+    await pumpHome(tester, screen: const Size(320, 480));
+    final fonts = GetIt.instance<FontProvider>();
+    await tester.tap(find.byIcon(Icons.format_size));
+    await settle(tester);
+    await tester.tap(find.text('Large'));
+    await settle(tester);
+    expect(fonts.textSize, BadgeTextSize.large);
     expect(tester.takeException(), isNull);
     await closeApp(tester);
   });

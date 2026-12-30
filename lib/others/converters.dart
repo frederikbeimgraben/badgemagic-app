@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/clipart_image_processor.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/file_helper.dart';
+import 'package:badgemagic/others/glyph_fitter.dart';
 import 'package:badgemagic/others/image_utils.dart';
+import 'package:badgemagic/others/small_badge_font.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,10 +84,53 @@ class Converters {
     });
   }
 
+  List<List<bool>>? _defaultFontMatrix(String char, BadgeTextSize size) {
+    final hex = converter.charCodes[char];
+    if (hex == null) return null;
+    final medium = _charCodeToBoolMatrix(hex);
+    return switch (size) {
+      BadgeTextSize.small => SmallBadgeFont.glyph(char) ?? medium,
+      BadgeTextSize.medium => medium,
+      BadgeTextSize.large => GlyphFitter.stretchToFullHeight(medium),
+    };
+  }
+
+  Future<List<List<bool>>> _customFontMatrix(
+      String char, TextStyle style, BadgeTextSize size) async {
+    if (size == BadgeTextSize.medium) {
+      final matrixData = await renderTextToMatrix(char, style,
+          hasDescender: 'ypgqj'.contains(char));
+      return matrixData['matrix'];
+    }
+
+    // Render with spare rows, then choose the rows that show the whole glyph.
+    const rows = GlyphFitter.badgeRows * 3;
+    const baseline = GlyphFitter.badgeRows * 2;
+    for (double fontSize = style.fontSize!; fontSize >= 1; fontSize--) {
+      final matrixData = await renderTextToMatrix(
+          char, style.copyWith(fontSize: fontSize),
+          rows: rows,
+          baseline: baseline,
+          maxCols: 24,
+          inkThreshold: size.inkThreshold,
+          hasDescender: false);
+      final glyph = GlyphFitter.cropToBadge(
+        matrixData['matrix'],
+        baseline: baseline - 1,
+        targetBaseline: (GlyphFitter.badgeRows + size.capHeight) ~/ 2 - 1,
+      );
+      if (glyph != null) return glyph;
+    }
+    return List.generate(GlyphFitter.badgeRows, (_) => [false]);
+  }
+
   Future<Map<String, dynamic>> renderTextToMatrix(
     String message,
     TextStyle textStyle, {
     int rows = 11,
+    int? baseline,
+    int maxCols = 16,
+    int inkThreshold = 128,
     required bool hasDescender, // for characters like j, g, p, q, y
   }) async {
     final fontKey = getFontKey(
@@ -93,7 +139,8 @@ class Converters {
       textStyle.fontWeight ?? FontWeight.normal,
       textStyle.fontStyle == FontStyle.italic,
     );
-    final cacheKey = '$fontKey-$message';
+    final cacheKey =
+        '$fontKey-${textStyle.fontSize}-$rows-$inkThreshold-$message';
 
     if (_characterCache.containsKey(cacheKey)) {
       return {
@@ -114,7 +161,7 @@ class Converters {
     widthCheckPainter.layout();
     final rawWidth = widthCheckPainter.width;
 
-    final actualCols = (rawWidth / scale).ceil().clamp(1, 16);
+    final actualCols = (rawWidth / scale).ceil().clamp(1, maxCols);
 
     cols = actualCols;
 
@@ -151,7 +198,7 @@ class Converters {
     } else {
       offset = Offset(
         0,
-        (height - 1) -
+        (baseline ?? height - 1) -
             textPainter
                 .computeDistanceToActualBaseline(TextBaseline.alphabetic),
       );
@@ -181,7 +228,7 @@ class Converters {
           final int b = data[pixelIndex + 2];
           final int brightness = ((r + g + b) / 3).round();
 
-          matrix[row][col] = brightness < 128;
+          matrix[row][col] = brightness < inkThreshold;
         }
       }
     }
@@ -191,7 +238,7 @@ class Converters {
   }
 
   Future<List<String>> _processCustomFontMessage(
-      String text, TextStyle style) async {
+      String text, TextStyle style, BadgeTextSize size) async {
     try {
       List<Map<String, dynamic>> segments = [];
       String currentText = '';
@@ -237,11 +284,8 @@ class Converters {
           String text = segment['content'];
           for (int i = 0; i < text.length; i++) {
             String char = text[i];
-            bool hasDescender = "ypgqj".contains(char);
-            final matrixData = await renderTextToMatrix(char, style,
-                rows: 11, hasDescender: hasDescender);
-            List<List<bool>> charMatrix = matrixData['matrix'];
-            charMatrix = _trimAndPadCharMatrix(charMatrix);
+            final charMatrix = _trimAndPadCharMatrix(
+                await _customFontMatrix(char, style, size));
             final charWidth = charMatrix.isNotEmpty ? charMatrix[0].length : 0;
             if (hasFrameBreak &&
                 combinedMatrix[0].length - frameStartCol + charWidth > 44) {
@@ -320,8 +364,8 @@ class Converters {
 
     List<String> hexStrings = usingCustomFont
         ? await _processCustomFontMessage(
-            message, fontProvider.selectedTextStyle)
-        : await _processDefaultFont(message);
+            message, fontProvider.selectedTextStyle, fontProvider.textSize)
+        : await _processDefaultFont(message, fontProvider.textSize);
 
     if (isInverted) {
       return _processInversion(hexStrings);
@@ -355,7 +399,8 @@ class Converters {
     }
   }
 
-  Future<List<String>> _processDefaultFont(String text) async {
+  Future<List<String>> _processDefaultFont(
+      String text, BadgeTextSize size) async {
     List<Map<String, dynamic>> segments = [];
     String currentText = '';
 
@@ -399,9 +444,9 @@ class Converters {
       } else if (segment['type'] == 'text') {
         String segmentText = segment['content'];
         for (final char in segmentText.split('')) {
-          if (!converter.charCodes.containsKey(char)) continue;
-          final charMatrix = _trimAndPadCharMatrix(
-              _charCodeToBoolMatrix(converter.charCodes[char]!));
+          final glyph = _defaultFontMatrix(char, size);
+          if (glyph == null) continue;
+          final charMatrix = _trimAndPadCharMatrix(glyph);
           final charWidth = charMatrix.isNotEmpty ? charMatrix[0].length : 0;
           if (hasFrameBreak &&
               combinedMatrix[0].length - frameStartCol + charWidth > 44) {
