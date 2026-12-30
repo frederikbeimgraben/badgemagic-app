@@ -23,6 +23,7 @@ import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/next_gen_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
+import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/view/widgets/badge_action_buttons.dart';
 import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
@@ -34,7 +35,6 @@ import 'package:badgemagic/view/widgets/firmware_update_dialog.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
-import 'package:badgemagic/view/widgets/special_animation_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -83,6 +83,7 @@ typedef _EditorSnapshot = ({
   int speed,
   int? animation,
   String? font,
+  BadgeTextSize textSize,
 });
 
 class _BadgeEditor extends StatefulWidget {
@@ -108,6 +109,12 @@ class _BadgeEditorState extends State<_BadgeEditor>
   final ImageUtils imageUtils = ImageUtils();
   final sharedImages = GetIt.instance<InlineImageProvider>();
   final FontProvider _fontProvider = GetIt.instance<FontProvider>();
+
+  /// Font and size of the other editors, while a saved badge uses its own.
+  late final Map<String, String?> _outerBadgeStyle;
+
+  /// Holds the text of this editor, unlike [sharedImages].
+  late final InlineImageProvider _editorImages;
   late final TextEditingController inlineImageController;
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
@@ -115,7 +122,6 @@ class _BadgeEditorState extends State<_BadgeEditor>
   final Converters _converters = Converters();
   final GlobalKey _textFieldKey = GlobalKey();
 
-  bool isDialInteracting = false;
   String? _selectedGifPath;
   String previousText = '';
   String _cachedText = '';
@@ -126,6 +132,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
   static const _speedKey = 'badge_speed';
   static const _transitionKey = 'badge_transition';
   static const _effectsKey = 'badge_effects';
+  static const _hiddenTextKey = 'badge_hidden_text';
+  static const _hiddenMotionKey = 'badge_hidden_motion';
   bool _hasCheckedThisSession = false;
 
   /// State of the saved badge as last loaded, to notice unsaved changes.
@@ -134,6 +142,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
   final _isSaving = ValueNotifier(false);
 
   Timer? _debounceTimer;
+  Timer? _saveTimer;
+  Object? _lastDraft;
 
   static const _hardwareVariantKey = 'firmware_hardware_variant';
 
@@ -141,7 +151,9 @@ class _BadgeEditorState extends State<_BadgeEditor>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    inlineImageController = context.read<InlineImageProvider>().getController();
+    _outerBadgeStyle = _fontProvider.badgeStyle;
+    _editorImages = context.read<InlineImageProvider>();
+    inlineImageController = _editorImages.getController();
     inlineImageController.addListener(handleTextChange);
     _setPortraitOrientation();
     animationProvider = context.read<AnimationBadgeProvider>();
@@ -218,6 +230,10 @@ class _BadgeEditorState extends State<_BadgeEditor>
     if (text != null) {
       inlineImageController.text = text;
     }
+    final hiddenText = prefs.getString(_hiddenTextKey);
+    _editorImages.hiddenText = hiddenText == null
+        ? null
+        : (text: hiddenText, motion: prefs.getInt(_hiddenMotionKey) ?? 0);
     if (speed != null) {
       speedDialProvider.setDialValue(speed);
     }
@@ -250,26 +266,34 @@ class _BadgeEditorState extends State<_BadgeEditor>
   }
 
   Future<void> savePreferences() async {
+    // Collected before the first await, because the editor may be closing.
+    var text = inlineImageController.text;
+    var motion = animationProvider.getAnimationIndex() ?? 0;
+    var hidden =
+        animationProvider.isSceneActive ? _editorImages.hiddenText : null;
+    if (hidden != null && animationProvider.isGifActive) {
+      // GIFs are not stored, so the text comes back with the next start.
+      (:text, :motion) = hidden;
+      hidden = null;
+    }
+    final speed = speedDialProvider.getOuterValue();
+    final effects = [
+      if (animationProvider.isEffectActive(InvertLEDEffect())) 'invert',
+      if (animationProvider.isEffectActive(FlashEffect())) 'flash',
+      if (animationProvider.isEffectActive(MarqueeEffect())) 'marquee',
+    ];
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_textKey, inlineImageController.text);
-    await prefs.setInt(
-      _speedKey,
-      speedDialProvider.getOuterValue(),
-    );
-    await prefs.setInt(
-      _transitionKey,
-      animationProvider.getAnimationIndex() ?? 0,
-    );
-    final effects = <String>[];
-    if (animationProvider.isEffectActive(InvertLEDEffect())) {
-      effects.add('invert');
+    await prefs.setString(_textKey, text);
+    if (hidden != null) {
+      await prefs.setString(_hiddenTextKey, hidden.text);
+      await prefs.setInt(_hiddenMotionKey, hidden.motion);
+    } else {
+      await prefs.remove(_hiddenTextKey);
+      await prefs.remove(_hiddenMotionKey);
     }
-    if (animationProvider.isEffectActive(FlashEffect())) {
-      effects.add('flash');
-    }
-    if (animationProvider.isEffectActive(MarqueeEffect())) {
-      effects.add('marquee');
-    }
+    await prefs.setInt(_speedKey, speed);
+    await prefs.setInt(_transitionKey, motion);
     await prefs.setStringList(_effectsKey, effects);
   }
 
@@ -297,6 +321,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
         animationProvider.addEffect(effectMap[0]);
       }
 
+      _fontProvider.applyBadgeStyle(
+          savedData?['messages'][0] as Map<String, dynamic>? ?? const {});
       inlineImageController.text = badgeText;
       int modeValue = BadgeLoaderHelper.parseAnimationMode(message.mode);
       animationProvider.setAnimationMode(animationMap[modeValue]);
@@ -327,21 +353,17 @@ class _BadgeEditorState extends State<_BadgeEditor>
         speed: speedDialProvider.getOuterValue(),
         animation: animationProvider.getAnimationIndex(),
         font: _fontProvider.selectedFont,
+        textSize: _fontProvider.textSize,
       );
 
   bool get _hasUnsavedChanges =>
       _savedSnapshot != null && _savedSnapshot != _currentSnapshot();
 
-  /// Special animations and GIFs replace the text and cannot be saved.
-  bool get _showsSpecialAnimation =>
-      animationProvider.isSpecialAnimationSelected() ||
-      animationProvider.isGifActive;
-
   Future<void> _confirmLeavingEditor() async {
     if (_isSaving.value) return;
     final hasText = inlineImageController.text.trim().isNotEmpty;
-    final canSave = hasText && !_showsSpecialAnimation;
-    final message = _showsSpecialAnimation
+    final canSave = hasText && !animationProvider.isSceneActive;
+    final message = animationProvider.isSceneActive
         ? l10n.unsavedChangesSpecialAnimation
         : hasText
             ? l10n.unsavedChangesMessage
@@ -372,8 +394,6 @@ class _BadgeEditorState extends State<_BadgeEditor>
     if (save) {
       await _handleSave();
     } else {
-      // The font is shared with the other editors.
-      _fontProvider.changeFont(_savedSnapshot?.font);
       Navigator.of(context).pop();
     }
   }
@@ -396,6 +416,10 @@ class _BadgeEditorState extends State<_BadgeEditor>
   void dispose() {
     _isSaving.dispose();
     _debounceTimer?.cancel();
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      savePreferences();
+    }
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
     inlineImageController.removeListener(_debouncedSavePreferences);
@@ -430,35 +454,43 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
   Future<void> _handleGifSelected(String assetPath) async {
     if (_selectedGifPath == assetPath && animationProvider.isGifActive) {
-      animationProvider.stopAllAnimations();
-      animationProvider.badgeAnimation(
-        inlineImageController.text,
-        _converters,
-        animationProvider.isEffectActive(InvertLEDEffect()),
-      );
-      setState(() => _selectedGifPath = null);
+      _stopScene();
       return;
-    }
-    if (inlineImageController.text.trim().isNotEmpty) {
-      final shouldSwitch = await showSpecialAnimationDialog(
-        context,
-        inlineImageController.text.trim(),
-      );
-      if (shouldSwitch != true) return;
-      if (!mounted) return;
-      inlineImageController.clear();
     }
     try {
       final ByteData bytes = await rootBundle.load(assetPath);
       final frames = imageUtils.decodeGifFramesToBool(
         bytes.buffer.asUint8List(),
       );
-      if (frames.isEmpty) return;
+      if (frames.isEmpty || !mounted) return;
+      _hideTextForScene();
       animationProvider.playGif(frames);
       setState(() => _selectedGifPath = assetPath);
     } catch (e) {
       debugPrint('Failed to load GIF: $assetPath -> $e');
     }
+  }
+
+  void _handleSceneSelected(int index) {
+    final scene = animationMap[index];
+    if (animationProvider.isAnimationActive(scene)) {
+      _stopScene();
+      return;
+    }
+    _hideTextForScene();
+    animationProvider.setAnimationMode(scene);
+    setState(() => _selectedGifPath = null);
+  }
+
+  void _hideTextForScene() {
+    // Another scene already hides the text.
+    if (animationProvider.isSceneActive) return;
+    _editorImages.hideText(motion: animationProvider.getAnimationIndex() ?? 0);
+  }
+
+  void _stopScene() {
+    if (!_editorImages.restoreText()) animationProvider.stopAllAnimations();
+    setState(() => _selectedGifPath = null);
   }
 
   @override
@@ -479,7 +511,11 @@ class _BadgeEditorState extends State<_BadgeEditor>
         // The finished save closes the editor, so nothing else may do so.
         canPop: !_isSaving.value && !_hasUnsavedChanges,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeavingEditor();
+          if (!didPop) {
+            _confirmLeavingEditor();
+          } else if (widget.savedBadgeFilename != null) {
+            _fontProvider.applyBadgeStyle(_outerBadgeStyle);
+          }
         },
         child: child!,
       ),
@@ -519,30 +555,27 @@ class _BadgeEditorState extends State<_BadgeEditor>
                       context,
                       anchorKey: _textFieldKey,
                     ),
-                    onFontChanged: () {
+                  );
+                  final tabBar = BadgeControlTabBar(
+                    controller: _tabController,
+                  );
+                  final tabView = BadgeControlTabView(
+                    controller: _tabController,
+                    onTextStyleChanged: () {
                       animationProvider.badgeAnimation(
                         inlineImageController.text,
                         _converters,
                         animationProvider.isEffectActive(InvertLEDEffect()),
                       );
                     },
-                  );
-                  final tabBar = BadgeControlTabBar(
-                    controller: _tabController,
-                  );
-                  final dialTabView = BadgeControlTabView(
-                    controller: _tabController,
-                    onDialInteracting: (interacting) {
-                      setState(() {
-                        isDialInteracting = interacting;
-                      });
-                    },
+                    onSceneSelected: _handleSceneSelected,
+                    onSceneStopped: _stopScene,
                     onGifSelected: _handleGifSelected,
                     selectedGifPath: _selectedGifPath,
                   );
                   final actionButtons = Consumer<AnimationBadgeProvider>(
                       builder: (context, animationProvider, _) {
-                    final isSpecial = _showsSpecialAnimation;
+                    final isSpecial = animationProvider.isSceneActive;
                     final device = animationProvider.ngDevice;
 
                     final scanProvider = context.watch<BadgeScanProvider>();
@@ -808,7 +841,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                         badgePreview,
                         textField,
                         tabBar,
-                        Expanded(child: dialTabView),
+                        Expanded(child: tabView),
                         buttonBar,
                       ],
                     );
@@ -818,9 +851,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                     children: [
                       Expanded(
                         child: SingleChildScrollView(
-                          physics: isDialInteracting
-                              ? const NeverScrollableScrollPhysics()
-                              : const AlwaysScrollableScrollPhysics(),
+                          physics: const AlwaysScrollableScrollPhysics(),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -830,7 +861,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                               SizedBox(
                                 height: (ScreenUtil().screenHeight * 0.33)
                                     .clamp(240.0, 380.0),
-                                child: dialTabView,
+                                child: tabView,
                               ),
                             ],
                           ),
@@ -955,10 +986,16 @@ class _BadgeEditorState extends State<_BadgeEditor>
       );
 
   void _debouncedSavePreferences() {
-    if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-      savePreferences();
-    });
+    // The animation also reports every frame, which must not delay the save.
+    final draft = (
+      _currentSnapshot(),
+      _editorImages.hiddenText,
+      animationProvider.isGifActive,
+    );
+    if (draft == _lastDraft) return;
+    _lastDraft = draft;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 500), savePreferences);
   }
 
   void _showMoreOptionsBottomSheet(BuildContext context, BleDevice device,
@@ -1104,6 +1141,14 @@ class _BadgeEditorState extends State<_BadgeEditor>
   }
 
   void handleTextChange() {
+    if (inlineImageController.text.isNotEmpty &&
+        animationProvider.isSceneActive) {
+      final motion = _editorImages.hiddenText?.motion ?? 0;
+      _editorImages.hiddenText = null;
+      _selectedGifPath = null;
+      animationProvider.setAnimationMode(animationMap[motion]);
+    }
+
     if (animationProvider.isStreaming) {
       animationProvider.badgeAnimation(
         inlineImageController.text,
@@ -1131,14 +1176,6 @@ class _BadgeEditorState extends State<_BadgeEditor>
     final currentText = inlineImageController.text;
 
     if (currentText != previousText) {
-      if (currentText.isNotEmpty && _selectedGifPath != null) {
-        _selectedGifPath = null;
-      }
-      if (animationProvider.isSpecialAnimationSelected() &&
-          currentText.isNotEmpty) {
-        animationProvider.resetToTextAnimation();
-      }
-
       final selection = inlineImageController.selection;
       if (previousText.length > currentText.length) {
         final deletionIndex = selection.baseOffset;

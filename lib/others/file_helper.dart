@@ -228,10 +228,13 @@ class FileHelper {
       name.contains('/') || name.contains('\\');
 
   /// Saves [data] as `[filename].json` and returns whether it was written.
-  Future<bool> saveBadgeData(Data data, String filename, bool invert) async {
+  /// Writes a badge. [textStyle] holds the font and size to edit it with.
+  Future<bool> saveBadgeData(Data data, String filename, bool invert,
+      {Map<String, String?> textStyle = const {}}) async {
     try {
       Map<String, dynamic> jsonData = data.toJson();
       jsonData['messages'][0]['invert'] = invert;
+      jsonData['messages'][0].addAll(textStyle);
       logger.d('JSON data: $jsonData');
       String jsonString = jsonEncode(jsonData);
 

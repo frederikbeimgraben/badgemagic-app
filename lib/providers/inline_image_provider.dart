@@ -80,6 +80,29 @@ class InlineImageProvider extends ChangeNotifier {
 
   TextEditingController getController() => message;
 
+  /// Text and movement that a running scene replaces, if there was a text.
+  ({String text, int motion})? hiddenText;
+
+  /// Empties the text field for a scene and remembers what was in it.
+  void hideText({required int motion}) {
+    final text = message.text;
+    hiddenText = text.trim().isEmpty ? null : (text: text, motion: motion);
+    message.clear();
+  }
+
+  /// Puts the text from before the scene back and returns whether there was one.
+  ///
+  /// The editor then leaves the scene, as it does for any new text.
+  bool restoreText() {
+    final hidden = hiddenText;
+    if (hidden == null) return false;
+    message.value = TextEditingValue(
+      text: hidden.text,
+      selection: TextSelection.collapsed(offset: hidden.text.length),
+    );
+    return true;
+  }
+
   late int selectedVector;
 
   BuildContext? context;

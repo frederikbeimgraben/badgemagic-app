@@ -7,21 +7,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
-import 'package:badgemagic/view/widgets/special_animation_dialog.dart';
-import 'package:badgemagic/others/converters.dart';
 
 class AniContainer extends StatefulWidget {
-  final String? animation;
+  final String animation;
   final String animationName;
   final int index;
-  final IconData? icon;
 
   const AniContainer({
     super.key,
-    this.animation,
+    required this.animation,
     required this.animationName,
     required this.index,
-    this.icon,
   });
 
   @override
@@ -65,38 +61,19 @@ class _AniContainerState extends State<AniContainer> {
   Widget build(BuildContext context) {
     AnimationBadgeProvider animationCardState =
         Provider.of<AnimationBadgeProvider>(context);
+    final isActive = animationCardState.isAnimationActive(badgeAnimation);
 
     return Container(
       margin: EdgeInsets.symmetric(horizontal: 5.w, vertical: 4.h),
       height: 65.h,
       child: GestureDetector(
-        onTap: () async {
+        onTap: () {
           final imageProvider =
               Provider.of<InlineImageProvider>(context, listen: false);
           final textController = imageProvider.getController();
 
-          final currentIndex =
-              Provider.of<AnimationBadgeProvider>(context, listen: false)
-                  .getAnimationIndex();
-
-          bool shouldSwitch = true;
-          bool isSpecialAndNotEmpty = false;
-
-          if (widget.index >= 9) {
-            if (textController.text.trim().isNotEmpty) {
-              isSpecialAndNotEmpty = true;
-              final switchResult = await showSpecialAnimationDialog(
-                  context, textController.text.trim());
-              shouldSwitch = switchResult == true;
-            } else {
-              if (animationCardState.isAnimationActive(badgeAnimation)) {
-                animationCardState.stopAllAnimations();
-                return;
-              }
-            }
-          }
-
-          if (!shouldSwitch) return;
+          if (animationCardState.isSceneActive) imageProvider.restoreText();
+          final currentIndex = animationCardState.getAnimationIndex();
 
           if (currentIndex == 5 && widget.index != 5) {
             imageProvider.savedMultiFrameText = textController.text;
@@ -141,48 +118,22 @@ class _AniContainerState extends State<AniContainer> {
             }
           }
 
-          if (isSpecialAndNotEmpty) {
-            textController.clear();
-            animationCardState.setAnimationMode(badgeAnimation);
-            animationCardState.badgeAnimation('', Converters(), false);
-            return;
-          }
-
           animationCardState.setAnimationMode(badgeAnimation);
         },
         child: Card(
           surfaceTintColor: colorSurface,
-          color: animationCardState.isAnimationActive(badgeAnimation)
-              ? colorPrimaryDark
-              : drawerHeaderTitle,
+          color: isActive ? colorPrimaryDark : drawerHeaderTitle,
           elevation: 5,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Flexible(
-                child: widget.icon != null
-                    ? Icon(
-                        widget.icon,
-                        size: 36,
-                        color:
-                            animationCardState.isAnimationActive(badgeAnimation)
-                                ? colorOnPrimary
-                                : const Color.fromARGB(255, 117, 117, 117),
-                      )
-                    : (widget.animation != null
-                        ? Image.asset(
-                            widget.animation!,
-                            fit: BoxFit.fill,
-                            color: animationCardState
-                                    .isAnimationActive(badgeAnimation)
-                                ? colorOnPrimary
-                                : null,
-                            colorBlendMode: animationCardState
-                                    .isAnimationActive(badgeAnimation)
-                                ? BlendMode.srcIn
-                                : null,
-                          )
-                        : SizedBox.shrink()),
+                child: Image.asset(
+                  widget.animation,
+                  fit: BoxFit.fill,
+                  color: isActive ? colorOnPrimary : null,
+                  colorBlendMode: isActive ? BlendMode.srcIn : null,
+                ),
               ),
               Padding(
                 padding: EdgeInsets.only(bottom: 6.h),
@@ -190,9 +141,7 @@ class _AniContainerState extends State<AniContainer> {
                   _getLocalizedAnimationName(widget.animationName, context),
                   style: TextStyle(
                     fontSize: 9.sp,
-                    color: animationCardState.isAnimationActive(badgeAnimation)
-                        ? colorOnPrimary
-                        : colorOnSurface,
+                    color: isActive ? colorOnPrimary : colorOnSurface,
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,

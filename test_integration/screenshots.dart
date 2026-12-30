@@ -40,16 +40,16 @@ void main() async {
       await tester.pumpAndSettle();
       await binding.takeScreenshot('1_home_screen');
 
-      final transitionTabText = find.text('Transition');
-      await tester.tap(transitionTabText);
+      final motionTabText = find.text('Motion');
+      await tester.tap(motionTabText);
       await tester.pumpAndSettle();
 
       final fixedAnimationContainer = find.text('Fixed');
       await tester.tap(fixedAnimationContainer);
       await tester.pumpAndSettle();
 
-      final speedTabText = find.text('Speed');
-      await tester.tap(speedTabText);
+      final textTabText = find.byKey(const ValueKey('tab_text'));
+      await tester.tap(textTabText);
       await tester.pumpAndSettle();
 
       final inputField = find.byType(ExtendedTextField);
@@ -127,7 +127,7 @@ void main() async {
 
       await tester.tap(invertEffectContainer);
       await tester.pumpAndSettle();
-      await tester.tap(speedTabText);
+      await tester.tap(textTabText);
       await tester.pumpAndSettle();
 
       ScaffoldState state = tester.firstState(find.byType(Scaffold));

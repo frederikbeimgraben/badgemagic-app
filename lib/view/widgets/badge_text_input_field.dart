@@ -1,6 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/others/badge_emojis.dart';
 import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/converters.dart';
@@ -9,7 +8,6 @@ import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/widgets/special_text_field.dart';
-import 'package:badgemagic/view/widgets/text_size_menu.dart';
 import 'package:extended_text_field/extended_text_field.dart';
 import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter/services.dart';
@@ -25,13 +23,11 @@ import '../../others/toast_utils.dart';
 class BadgeTextInputField extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onPrefixTap;
-  final VoidCallback onFontChanged;
 
   const BadgeTextInputField({
     super.key,
     required this.controller,
     required this.onPrefixTap,
-    required this.onFontChanged,
   });
 
   static TextStyle _getFontStyle(String fontName) {
@@ -171,6 +167,28 @@ class BadgeTextInputField extends StatelessWidget {
     return (mediumWidth * size.frameWidthScale).ceil();
   }
 
+  Widget _addFrameButton(AppLocalizations l10n) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 8.w),
+      child: TextButton.icon(
+        onPressed: _addFrame,
+        icon: const Icon(Icons.add, size: 16),
+        label: Text(l10n.addFrame),
+        style: TextButton.styleFrom(foregroundColor: colorPrimary),
+      ),
+    );
+  }
+
+  void _addFrame() {
+    final sel = controller.selection;
+    final text = controller.text;
+    final insertPos = sel.isValid ? sel.baseOffset : text.length;
+    controller.value = TextEditingValue(
+      text: '${text.substring(0, insertPos)}|${text.substring(insertPos)}',
+      selection: TextSelection.collapsed(offset: insertPos + 1),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
@@ -281,160 +299,7 @@ class BadgeTextInputField extends StatelessWidget {
               constraints: const BoxConstraints(),
               splashRadius: 24,
             ),
-            suffixIcon: Consumer<AnimationBadgeProvider>(
-              builder: (context, aniProvider, _) {
-                final isAnimationMode = aniProvider.getAnimationIndex() == 5;
-                return Container(
-                  constraints: BoxConstraints(
-                    maxWidth: math.min(
-                        MediaQuery.of(context).size.width *
-                            (isAnimationMode ? 0.5 : 0.36),
-                        isAnimationMode ? 328.0 : 228.0),
-                  ),
-                  padding: EdgeInsets.only(left: 8.w, right: 4.w),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isAnimationMode)
-                        Padding(
-                          padding: EdgeInsets.only(right: 4.w),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(6.r),
-                            onTap: () {
-                              final sel = controller.selection;
-                              final text = controller.text;
-                              final insertPos =
-                                  sel.isValid ? sel.baseOffset : text.length;
-                              final newText =
-                                  '${text.substring(0, insertPos)}|${text.substring(insertPos)}';
-                              controller.value = TextEditingValue(
-                                text: newText,
-                                selection: TextSelection.collapsed(
-                                  offset: insertPos + 1,
-                                ),
-                              );
-                            },
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 6.w, vertical: 4.h),
-                              decoration: BoxDecoration(
-                                color: colorPrimary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.add,
-                                    size: 12,
-                                    color: colorPrimary,
-                                  ),
-                                  SizedBox(width: 2.w),
-                                  Text(
-                                    l10n.addFrame,
-                                    style: TextStyle(
-                                      fontSize: 10.sp,
-                                      color: colorPrimary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      Expanded(
-                        child: Consumer<FontProvider>(
-                          builder: (context, fontProvider, _) {
-                            return MenuAnchor(
-                              alignmentOffset: const Offset(0, 8),
-                              style: textOptionsMenuStyle(),
-                              menuChildren: <String?>[
-                                null,
-                                ...fontProvider.availableFonts,
-                              ].map((opt) {
-                                final label = opt ?? l10n.defaultFont;
-                                final selected =
-                                    fontProvider.selectedFont == opt;
-                                return MenuItemButton(
-                                  onPressed: () {
-                                    fontProvider.changeFont(opt);
-                                    onFontChanged();
-                                  },
-                                  trailingIcon: selected
-                                      ? Icon(Icons.check,
-                                          size: 18, color: colorPrimary)
-                                      : const SizedBox(width: 18),
-                                  child: Padding(
-                                    padding:
-                                        EdgeInsets.symmetric(vertical: 4.h),
-                                    child: Text(
-                                      label,
-                                      style: (opt == null
-                                              ? const TextStyle()
-                                              : _getFontStyle(opt))
-                                          .copyWith(
-                                        fontSize: 14,
-                                        color: selected
-                                            ? colorPrimary
-                                            : colorTextStrong,
-                                        fontWeight: selected
-                                            ? FontWeight.w600
-                                            : FontWeight.normal,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                              builder: (context, controller, child) {
-                                return InkWell(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.medium.r),
-                                  onTap: () {
-                                    FocusScope.of(context).unfocus();
-                                    controller.isOpen
-                                        ? controller.close()
-                                        : controller.open();
-                                  },
-                                  child: Padding(
-                                    padding:
-                                        EdgeInsets.symmetric(vertical: 6.h),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            fontProvider.selectedFont ??
-                                                l10n.defaultFont,
-                                            textAlign: TextAlign.end,
-                                            style: TextStyle(
-                                              color: colorNeutralDark,
-                                              fontSize: 12.sp,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                            maxLines: 1,
-                                          ),
-                                        ),
-                                        Icon(
-                                          Icons.arrow_drop_down,
-                                          size: 20,
-                                          color: colorNeutralDark,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                      TextSizeMenu(onChanged: onFontChanged),
-                    ],
-                  ),
-                );
-              },
-            ),
+            suffixIcon: isAnimationMode ? _addFrameButton(l10n) : null,
           ),
         ),
       ),

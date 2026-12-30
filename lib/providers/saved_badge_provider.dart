@@ -7,6 +7,7 @@ import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/toast_utils.dart';
+import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
@@ -130,7 +131,8 @@ class SavedBadgeProvider extends ChangeNotifier {
       modeValueMap[animation]!,
     );
 
-    if (!await fileHelper.saveBadgeData(data, filename, isInvert)) {
+    if (!await fileHelper.saveBadgeData(data, filename, isInvert,
+        textStyle: GetIt.instance<FontProvider>().badgeStyle)) {
       return false;
     }
 
