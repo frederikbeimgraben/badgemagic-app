@@ -31,7 +31,7 @@ class BadgeScanProvider with ChangeNotifier {
     _isStreamingEnabled = prefs.getBool('badge_streaming_mode') ?? false;
 
     final storedNames = prefs.getStringList('badge_names');
-    if (storedNames != null && storedNames.isNotEmpty) {
+    if (storedNames != null) {
       _badgeNames = storedNames;
     }
 
@@ -52,7 +52,11 @@ class BadgeScanProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replaces the names. Selected names that are still there stay selected.
   void setBadgeNames(List<String> names) {
+    final selected = {
+      for (final index in _selectedIndices) _badgeNames[index].toLowerCase()
+    };
     final seen = <String>{};
     _badgeNames = names.map((name) => name.trim()).where((name) {
       if (name.isEmpty) return false;
@@ -61,7 +65,10 @@ class BadgeScanProvider with ChangeNotifier {
       seen.add(lower);
       return true;
     }).toList();
-    _selectedIndices.clear();
+    _selectedIndices = {
+      for (final (index, name) in _badgeNames.indexed)
+        if (selected.contains(name.toLowerCase())) index
+    };
     _saveToPrefs();
     notifyListeners();
   }

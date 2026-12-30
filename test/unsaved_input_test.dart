@@ -8,6 +8,7 @@ import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
+import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/settings_screen.dart';
@@ -115,6 +116,11 @@ void main() {
       await settle(tester);
     }
 
+    void setText(WidgetTester tester, String text) => tester
+        .widget<BadgeTextInputField>(find.byType(BadgeTextInputField))
+        .controller
+        .text = text;
+
     Future<void> close(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
@@ -131,10 +137,7 @@ void main() {
 
     testWidgets('asks before it discards changes', (tester) async {
       await openEditor(tester);
-      tester
-          .widget<BadgeTextInputField>(find.byType(BadgeTextInputField))
-          .controller
-          .text = 'B';
+      setText(tester, 'B');
       await settle(tester);
 
       await tester.tap(find.byType(BackButton));
@@ -151,6 +154,71 @@ void main() {
       expect(find.byType(HomeScreen), findsNothing);
       await close(tester);
     });
+
+    testWidgets('saves changes from the question', (tester) async {
+      await openEditor(tester);
+      setText(tester, 'B');
+      await settle(tester);
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Save')));
+      await settle(tester);
+      for (var i = 0;
+          i < 20 && find.byType(HomeScreen).evaluate().isNotEmpty;
+          i++) {
+        await settle(tester);
+      }
+
+      expect(find.byType(HomeScreen), findsNothing);
+      expect(
+          File('${documents.path}/badge_original_texts.json')
+              .readAsStringSync(),
+          '{"tag.json":"B"}');
+      await close(tester);
+    });
+
+    testWidgets('does not offer to save a badge without text', (tester) async {
+      await openEditor(tester);
+      setText(tester, '');
+      await settle(tester);
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(AlertDialog), matching: find.text('Save')),
+          findsNothing);
+      await close(tester);
+    });
+
+    final otherChanges = <String, void Function(BuildContext)>{
+      'speed': (context) => context.read<SpeedDialProvider>().setDialValue(2),
+      'effect': (context) =>
+          context.read<AnimationBadgeProvider>().addEffect(effectMap[1]),
+      'font': (context) => context.read<FontProvider>().changeFont('Roboto'),
+    };
+    for (final MapEntry(key: name, value: change) in otherChanges.entries) {
+      testWidgets('asks after a change of the $name', (tester) async {
+        await openEditor(tester);
+        change(tester.element(find.byType(BadgeTextInputField)));
+        await settle(tester);
+        await tester.tap(find.byType(BackButton));
+        await settle(tester);
+        expect(find.text('Unsaved changes'), findsOneWidget);
+        await close(tester);
+      });
+    }
+  });
+
+  test('Editing one badge name keeps the others selected', () async {
+    final provider = BadgeScanProvider();
+    await Future<void>.delayed(Duration.zero);
+    provider.setBadgeNames(['one', 'two', 'three']);
+    provider.toggleSelection(1);
+    provider.setBadgeNames(['', 'two', 'four']);
+    expect(provider.badgeNames, ['two', 'four']);
+    expect(provider.selectedIndices, {0});
   });
 
   testWidgets('Settings are stored as soon as they change', (tester) async {

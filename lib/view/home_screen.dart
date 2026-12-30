@@ -21,6 +21,7 @@ import 'package:badgemagic/providers/badge_message_provider.dart'
     hide modeValueMap, speedMap;
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/firmware_update_usb.dart';
+import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/next_gen_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
@@ -86,6 +87,7 @@ typedef _EditorSnapshot = ({
   bool invert,
   int speed,
   int? animation,
+  TextStyle textStyle,
 });
 
 class _BadgeEditor extends StatefulWidget {
@@ -110,6 +112,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
   final BadgeMessageProvider badgeData = BadgeMessageProvider();
   final ImageUtils imageUtils = ImageUtils();
   final sharedImages = GetIt.instance<InlineImageProvider>();
+  final FontProvider _fontProvider = GetIt.instance<FontProvider>();
   late final TextEditingController inlineImageController;
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
@@ -326,17 +329,20 @@ class _BadgeEditorState extends State<_BadgeEditor>
         invert: animationProvider.isEffectActive(InvertLEDEffect()),
         speed: speedDialProvider.getOuterValue(),
         animation: animationProvider.getAnimationIndex(),
+        textStyle: _fontProvider.selectedTextStyle,
       );
 
   bool get _hasUnsavedChanges =>
       _savedSnapshot != null && _savedSnapshot != _currentSnapshot();
 
   Future<void> _confirmLeavingEditor() async {
+    final canSave = inlineImageController.text.trim().isNotEmpty;
     final save = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.unsavedChanges),
-        content: Text(l10n.unsavedChangesMessage),
+        content: Text(
+            canSave ? l10n.unsavedChangesMessage : l10n.unsavedChangesNoText),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -346,10 +352,11 @@ class _BadgeEditorState extends State<_BadgeEditor>
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(l10n.discard),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l10n.save),
-          ),
+          if (canSave)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.save),
+            ),
         ],
       ),
     );
@@ -450,8 +457,12 @@ class _BadgeEditorState extends State<_BadgeEditor>
         Provider.of<InlineImageProvider>(context);
 
     return ListenableBuilder(
-      listenable: Listenable.merge(
-          [inlineImageController, animationProvider, speedDialProvider]),
+      listenable: Listenable.merge([
+        inlineImageController,
+        animationProvider,
+        speedDialProvider,
+        _fontProvider,
+      ]),
       builder: (context, child) => PopScope(
         canPop: !_hasUnsavedChanges,
         onPopInvokedWithResult: (didPop, _) {
@@ -631,6 +642,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
+                                            tooltip: l10n.powerOff,
                                             style: IconButton.styleFrom(
                                               backgroundColor: Colors.red[400],
                                               foregroundColor: Colors.white,
@@ -672,6 +684,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
+                                            tooltip: l10n.disconnect,
                                             style: IconButton.styleFrom(
                                               backgroundColor: mdGrey400,
                                               foregroundColor: Colors.black,
@@ -712,6 +725,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
+                                            tooltip: l10n.renameBadge,
                                             style: IconButton.styleFrom(
                                               foregroundColor:
                                                   animationProvider.isStreaming
@@ -906,7 +920,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
         baseFilename = baseFilename.substring(0, baseFilename.length - 5);
       }
 
-      await savedBadgeProvider.updateBadgeData(
+      final saved = await savedBadgeProvider.updateBadgeData(
         baseFilename,
         inlineImageController.text,
         animationProvider.isEffectActive(FlashEffect()),
@@ -916,6 +930,10 @@ class _BadgeEditorState extends State<_BadgeEditor>
         animationProvider.getAnimationIndex() ?? 1,
       );
 
+      if (!saved) {
+        ToastUtils().showToast(l10n.couldNotSaveBadge);
+        return;
+      }
       ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);
       if (!mounted) return;
       Navigator.of(context).pop();

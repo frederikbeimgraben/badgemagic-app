@@ -183,8 +183,13 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   /// Blank and repeated names are not stored, so a text field can sit at
   /// another position than its saved name. Returns -1 if it has none.
-  int _savedNameIndex(BadgeScanProvider provider, String text) {
-    final name = text.trim().toLowerCase();
+  int _savedNameIndex(
+      BadgeScanProvider provider, TextEditingController controller) {
+    String nameOf(TextEditingController c) => c.text.trim().toLowerCase();
+    final name = nameOf(controller);
+    if (_controllers.firstWhere((c) => nameOf(c) == name) != controller) {
+      return -1;
+    }
     return provider.badgeNames
         .indexWhere((saved) => saved.trim().toLowerCase() == name);
   }
@@ -571,7 +576,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ..._controllers.map((controller) {
-                    final index = _savedNameIndex(provider, controller.text);
+                    final index = _savedNameIndex(provider, controller);
                     final isSelected = provider.isSelected(index);
 
                     return Container(

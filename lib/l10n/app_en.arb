@@ -141,6 +141,7 @@
   "editBadge": "Edit Badge",
   "unsavedChanges": "Unsaved changes",
   "unsavedChangesMessage": "Do you want to save your changes to this badge?",
+  "unsavedChangesNoText": "A badge needs text to be saved. Do you want to discard your changes?",
   "discard": "Discard",
   "playPreview": "Play preview",
   "shareBadge": "Share badge",

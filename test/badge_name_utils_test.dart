@@ -24,6 +24,11 @@ void main() {
     expect(suggest('a' * 100).length, 40);
   });
 
+  test('avoids names that are reserved', () {
+    expect(suggest('CON'), 'Badge CON');
+    expect(suggest('badge_original_texts'), 'badge_original_texts 2');
+  });
+
   test('never suggests the name of a saved badge', () {
     expect(suggest('Hello', ['hello.json', 'Hello 2.json']), 'Hello 3');
   });
