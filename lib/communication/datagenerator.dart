@@ -47,6 +47,10 @@ class DataTransferManager {
 
   BleDevice? connectedDevice;
 
+  /// Whether the connected badge has the next-gen service, which only the open
+  /// firmware offers. It is null while that is unknown.
+  bool? isNextGenBadge;
+
   final BadgeMessageProvider badgeData = BadgeMessageProvider();
   final DataToByteArrayConverter converter = DataToByteArrayConverter();
   final FileHelper fileHelper = FileHelper();
@@ -62,6 +66,7 @@ class DataTransferManager {
   /// Helper to clear the currently connected device.
   void clearConnectedDevice() {
     connectedDevice = null;
+    isNextGenBadge = null;
   }
 }
 

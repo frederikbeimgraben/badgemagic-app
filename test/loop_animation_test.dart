@@ -107,11 +107,12 @@ void main() {
     setupLocator();
     addTearDown(GetIt.instance.reset);
 
-    Future<List<int>> payloadFor(
-        LoopAnimation animation, String? badgeName) async {
+    Future<List<int>> payloadFor(LoopAnimation animation, String? badgeName,
+        {required bool isNextGen}) async {
       final manager = LoopAnimationTransferManager((frameWidth) =>
           loopAnimationToMessage(animation, Speed.one, frameWidth: frameWidth));
       manager.connectedDevice = BleDevice(deviceId: 'id', name: badgeName);
+      manager.isNextGenBadge = isNextGen;
       final chunks = await manager.generateDataChunk();
       return chunks.expand((chunk) => chunk).toList();
     }
@@ -120,13 +121,18 @@ void main() {
       final frames =
           List.generate(animation.frameCount, (i) => preview(animation, i));
 
-      expect(
-          framesShownByBadge(await payloadFor(animation, 'LSLED'),
-              frameWidth: 48),
-          frames);
-      for (final name in ['LED Badge Magic', 'My badge', null]) {
-        expect(framesShownByBadge(await payloadFor(animation, name)), frames);
+      for (final name in ['LSLED', 'VBLAB', null]) {
+        final payload = await payloadFor(animation, name, isNextGen: false);
+        expect(framesShownByBadge(payload, frameWidth: 48), frames);
       }
+      for (final name in ['LED Badge Magic', 'My badge', 'LSLED', null]) {
+        final payload = await payloadFor(animation, name, isNextGen: true);
+        expect(framesShownByBadge(payload), frames);
+      }
+      expect(
+          framesShownByBadge(
+              await payloadFor(animation, 'LED Badge Magic', isNextGen: false)),
+          frames);
     }
   });
 

@@ -4,6 +4,7 @@ import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/messages.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
+import 'package:badgemagic/others/app_logger.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 
@@ -14,13 +15,8 @@ const int openFirmwareFrameWidth = animationBadgeWidth;
 /// The last 4 do not fit on the display.
 const int manufacturerFrameWidth = 48;
 
-/// Bluetooth name of badges with the manufacturer's firmware.
-const String manufacturerBadgeName = 'LSLED';
-
-int frameWidthForBadge(String? bluetoothName) =>
-    bluetoothName?.trim().toUpperCase() == manufacturerBadgeName
-        ? manufacturerFrameWidth
-        : openFirmwareFrameWidth;
+/// Default Bluetooth name of badges with the open firmware.
+const String openFirmwareBadgeName = 'LED Badge Magic';
 
 /// Puts all frames of [animation] side by side into one message.
 ///
@@ -57,19 +53,27 @@ Message loopAnimationToMessage(
   );
 }
 
-/// Creates the data once the badge is connected, because the width of a frame
-/// depends on its firmware. Over USB the firmware is unknown, and the badge is
-/// taken for one with the open firmware.
+/// Creates the data that is sent once the badge is connected, because the width
+/// of a frame depends on its firmware. Over USB the firmware is unknown, and the
+/// badge is taken for one with the open firmware.
 class LoopAnimationTransferManager extends DataTransferManager {
   final Message Function(int frameWidth) createMessage;
 
   LoopAnimationTransferManager(this.createMessage)
       : super(Data(messages: [createMessage(openFirmwareFrameWidth)]));
 
+  int get _frameWidth {
+    final bool isOpenFirmware = connectedDevice == null ||
+        isNextGenBadge == true ||
+        // Early open firmware does not have the next-gen service.
+        connectedDevice?.name == openFirmwareBadgeName;
+    return isOpenFirmware ? openFirmwareFrameWidth : manufacturerFrameWidth;
+  }
+
   @override
   Future<List<List<int>>> generateDataChunk() async {
-    final int frameWidth = frameWidthForBadge(connectedDevice?.name);
-    return converter.convert(Data(messages: [createMessage(frameWidth)]));
+    logger.d('Frame width of the connected badge: $_frameWidth');
+    return converter.convert(Data(messages: [createMessage(_frameWidth)]));
   }
 }
 

@@ -68,9 +68,8 @@ Future<void> sendAnimation({
   final logger = Logger();
   logger.i('Starting $label animation transfer...');
 
-  final DataTransferManager manager = createManager();
   try {
-    await transferData(manager);
+    await transferData(createManager());
     logger.i('$label animation transfer completed successfully!');
   } catch (e, st) {
     logger.e('$label animation transfer failed: $e\n$st');
