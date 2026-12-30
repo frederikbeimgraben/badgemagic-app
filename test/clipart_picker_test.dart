@@ -288,4 +288,35 @@ void main() {
     expect(tester.takeException(), isNull);
     await closeApp(tester);
   });
+
+  testWidgets('Automatic screen breaks follow the text size', (tester) async {
+    // The letters of the test font are about twice as wide as real ones.
+    tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpHome(tester);
+    final field = find.byType(BadgeTextInputField);
+    final animations = tester.element(field).read<AnimationBadgeProvider>();
+    await tester.tap(field);
+    await settle(tester);
+    final fonts = GetIt.instance<FontProvider>();
+    const lettersPerScreen = {
+      BadgeTextSize.small: 7,
+      BadgeTextSize.medium: 5,
+      BadgeTextSize.large: 5,
+    };
+    for (final MapEntry(key: size, value: letters)
+        in lettersPerScreen.entries) {
+      fonts.changeTextSize(size);
+      // Clearing the text also resets the animation.
+      tester.testTextInput.enterText('');
+      await settle(tester);
+      animations.setAnimationMode(animationMap[5]);
+      await settle(tester);
+      tester.testTextInput.enterText('H' * (letters + 1));
+      await settle(tester);
+      expect(images.getController().text, '${'H' * letters}|H',
+          reason: size.name);
+    }
+    await closeApp(tester);
+  });
 }
