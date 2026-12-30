@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:badgemagic/main.dart';
+import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
+import 'package:badgemagic/providers/firmware_update_ble.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
@@ -14,7 +16,9 @@ import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/saved_clipart_screen.dart';
 import 'package:badgemagic/view/settings_screen.dart';
+import 'package:badgemagic/view/widgets/animated_badge.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
+import 'package:badgemagic/view/widgets/firmware_update_dialog.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:universal_ble/universal_ble.dart';
 
 import 'utils/app_harness.dart';
 
@@ -236,6 +241,73 @@ void main() {
     await tapAndSettle(tester, find.byType(BackButton));
     expect(find.byType(SettingsScreen), findsOneWidget);
     await close(tester);
+  });
+
+  testWidgets('The tabs keep their space while a badge is connected',
+      (tester) async {
+    await pumpMain(tester);
+    for (final height in [600.0, 684.0, 720.0, 770.0]) {
+      tester.view.physicalSize = Size(360, height);
+      await settle(tester);
+      final badge = tester
+          .element(find.byType(AnimationBadge))
+          .read<AnimationBadgeProvider>();
+      badge.setNgConnected(true,
+          device: BleDevice(deviceId: 'badge', name: 'Badge'));
+      await settle(tester);
+      expect(find.byTooltip('Disconnect'), findsOneWidget);
+      expect(tester.getSize(find.byType(TabBarView)).height,
+          greaterThanOrEqualTo(200),
+          reason: 'at $height');
+      badge.setNgConnected(false);
+      await settle(tester);
+    }
+    await close(tester);
+  });
+
+  testWidgets('A firmware update over Bluetooth opens the settings',
+      (tester) async {
+    await pumpMain(tester);
+
+    Future<void> chooseBluetooth() async {
+      showDialog<void>(
+        context:
+            tester.element(find.byType(NavigationBar, skipOffstage: false)),
+        builder: (_) => FirmwareUpdateDialog(
+          version: '1',
+          date: '',
+          releaseAssets: const [],
+          service: FirmwareUpdateService(),
+          downloadUrl: '',
+        ),
+      );
+      await settle(tester);
+      await tapAndSettle(tester, find.text('Flash via BLE'));
+      expect(find.byType(FirmwareUpdateDialog), findsNothing);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    }
+
+    await chooseBluetooth();
+    expect(selectedPage(tester), AppPage.settings.index);
+    await tapAndSettle(tester, destination('Create'));
+
+    // With another screen on top, back leads to that screen again.
+    Navigator.of(tester.element(find.byType(NavigationBar)))
+        .pushNamed('/drawBadge');
+    await settle(tester);
+    await chooseBluetooth();
+    await tapAndSettle(tester, find.byType(BackButton));
+    expect(find.byType(DrawBadge), findsOneWidget);
+    await close(tester);
+  });
+
+  test('An unknown stored language is ignored', () async {
+    final service = GetIt.instance<LocalizationService>();
+    final file = File('${documents.path}/.locale');
+    file.writeAsStringSync('xx');
+    expect(await service.loadSavedLocale(), isNull);
+    file.writeAsStringSync('it');
+    expect(await service.loadSavedLocale(), const Locale('it'));
   });
 
   testWidgets('A new language reaches every page', (tester) async {

@@ -551,8 +551,12 @@ class _BadgeEditorState extends State<_BadgeEditor>
               child: LayoutBuilder(
                 builder: (context, layoutConstraints) {
                   final bool isPhone = layoutConstraints.maxWidth < 600;
+                  // The controls of a connected badge take more space.
+                  final isNgConnected =
+                      context.select<AnimationBadgeProvider, bool>(
+                          (provider) => provider.isNgConnected);
                   final bool isHeightConstrained =
-                      layoutConstraints.maxHeight < 560;
+                      layoutConstraints.maxHeight < (isNgConnected ? 650 : 560);
 
                   final badgePreview = Center(
                     child: ConstrainedBox(

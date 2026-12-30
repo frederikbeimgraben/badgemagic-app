@@ -35,9 +35,8 @@ class LocalizationService {
       final file = await _getLocaleFile();
       if (await file.exists()) {
         final code = (await file.readAsString()).trim();
-        if (code.isNotEmpty) {
-          return Locale(code);
-        }
+        final locale = Locale(code);
+        if (AppLocalizations.delegate.isSupported(locale)) return locale;
       }
     } catch (_) {}
     return null;

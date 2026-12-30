@@ -25,12 +25,15 @@ class AppLinks extends StatelessWidget {
             isExternal: false),
         _link(Icons.shopping_cart_outlined, l10n.buyBadge,
             () => openUrl('https://badgemagic.fossasia.org/shop/')),
-        _link(
-            Icons.share_outlined,
-            l10n.shareApp,
-            () => SharePlus.instance.share(ShareParams(
-                text: l10n.shareAppText, sharePositionOrigin: _area(context))),
-            isExternal: false),
+        Builder(
+          builder: (context) => _link(
+              Icons.share_outlined,
+              l10n.shareApp,
+              () => SharePlus.instance.share(ShareParams(
+                  text: l10n.shareAppText,
+                  sharePositionOrigin: _area(context))),
+              isExternal: false),
+        ),
         _link(
             Icons.star_outline,
             l10n.rateUs,
