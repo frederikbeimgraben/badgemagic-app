@@ -4,9 +4,11 @@ import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/badge_effect/marquee_effect.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
+import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
+import 'package:badgemagic/utils/badge_name_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'dart:io';
@@ -33,7 +35,13 @@ class SaveBadgeDialog extends StatelessWidget {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     SavedBadgeProvider savedBadgeProvider = SavedBadgeProvider();
     TextEditingController badgeNameController = TextEditingController();
-    badgeNameController.text = '${l10n.badge} ${DateTime.now().toString()}';
+    badgeNameController.text = suggestBadgeName(
+      textController.text,
+      fallback: l10n.badge,
+      existingFilenames: GetIt.instance<InlineImageProvider>()
+          .savedBadgeCache
+          .map((entry) => entry.key),
+    );
 
     badgeNameController.selection = TextSelection(
       baseOffset: 0,

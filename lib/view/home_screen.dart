@@ -79,6 +79,15 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+typedef _EditorSnapshot = ({
+  String text,
+  bool flash,
+  bool marquee,
+  bool invert,
+  int speed,
+  int? animation,
+});
+
 class _BadgeEditor extends StatefulWidget {
   final String? savedBadgeFilename;
 
@@ -120,6 +129,9 @@ class _BadgeEditorState extends State<_BadgeEditor>
   static const _transitionKey = 'badge_transition';
   static const _effectsKey = 'badge_effects';
   bool _hasCheckedThisSession = false;
+
+  /// State of the saved badge as last loaded, to notice unsaved changes.
+  _EditorSnapshot? _savedSnapshot;
 
   Timer? _debounceTimer;
 
@@ -296,12 +308,56 @@ class _BadgeEditorState extends State<_BadgeEditor>
         speedDialProvider.setDialValue(1);
       }
 
+      _savedSnapshot = _currentSnapshot();
+
       ToastUtils().showToast(
           "${l10n.editingBadge}: ${badgeFilename.substring(0, badgeFilename.length - 5)}");
     } catch (e, st) {
       debugPrint("Failed to load badge data: $e\n$st");
       if (!mounted) return;
       ToastUtils().showToast(l10n.failedToLoadBadgeData);
+    }
+  }
+
+  _EditorSnapshot _currentSnapshot() => (
+        text: inlineImageController.text,
+        flash: animationProvider.isEffectActive(FlashEffect()),
+        marquee: animationProvider.isEffectActive(MarqueeEffect()),
+        invert: animationProvider.isEffectActive(InvertLEDEffect()),
+        speed: speedDialProvider.getOuterValue(),
+        animation: animationProvider.getAnimationIndex(),
+      );
+
+  bool get _hasUnsavedChanges =>
+      _savedSnapshot != null && _savedSnapshot != _currentSnapshot();
+
+  Future<void> _confirmLeavingEditor() async {
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.unsavedChanges),
+        content: Text(l10n.unsavedChangesMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.discard),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    );
+    if (save == null || !mounted) return;
+    if (save) {
+      await _handleSave();
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -393,6 +449,21 @@ class _BadgeEditorState extends State<_BadgeEditor>
     InlineImageProvider inlineImageProvider =
         Provider.of<InlineImageProvider>(context);
 
+    return ListenableBuilder(
+      listenable: Listenable.merge(
+          [inlineImageController, animationProvider, speedDialProvider]),
+      builder: (context, child) => PopScope(
+        canPop: !_hasUnsavedChanges,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeavingEditor();
+        },
+        child: child!,
+      ),
+      child: _buildEditor(inlineImageProvider),
+    );
+  }
+
+  Widget _buildEditor(InlineImageProvider inlineImageProvider) {
     return ValueListenableBuilder<Locale?>(
       valueListenable: appLocale,
       builder: (context, _, __) {
@@ -401,6 +472,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
           child: CommonScaffold(
             index: 0,
             title: l10n.appTitle,
+            showBackButton: widget.savedBadgeFilename != null,
             scaffoldKey: const Key(homeScreenTitleKey),
             body: SafeArea(
               child: LayoutBuilder(
@@ -995,7 +1067,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                   ),
                   SizedBox(height: 16.h),
                   Text(
-                    "Choose Transfer Method",
+                    l10n.chooseTransferMethod,
                     style: TextStyle(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.bold,

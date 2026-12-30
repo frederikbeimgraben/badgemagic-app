@@ -1,10 +1,12 @@
 import 'dart:math';
 
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 
 class InnerDialPainter extends CustomPainter {
@@ -202,7 +204,13 @@ class _RadialDialState extends State<RadialDial> {
       updateOuterValue(angle);
     }
 
-    return Listener(
+    final speed = outerValueProvider.getOuterValue();
+    final canIncrease = speed < maxValue;
+    final canDecrease = speed > 1;
+    void changeSpeed(int delta) =>
+        outerValueProvider.setDialValue(speed + delta);
+
+    final dial = Listener(
       onPointerSignal: (event) {
         if (event is PointerScrollEvent) {
           GestureBinding.instance.pointerSignalResolver.register(event,
@@ -302,6 +310,18 @@ class _RadialDialState extends State<RadialDial> {
           ),
         ),
       ),
+    );
+
+    return Semantics(
+      slider: true,
+      label: GetIt.instance.get<LocalizationService>().l10n.speedTitle,
+      value: '$speed',
+      increasedValue: canIncrease ? '${speed + 1}' : null,
+      decreasedValue: canDecrease ? '${speed - 1}' : null,
+      onIncrease: canIncrease ? () => changeSpeed(1) : null,
+      onDecrease: canDecrease ? () => changeSpeed(-1) : null,
+      excludeSemantics: true,
+      child: dial,
     );
   }
 }

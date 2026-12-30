@@ -16,6 +16,9 @@ class CommonScaffold extends StatelessWidget {
   final Widget? bottomNavigationBar;
   final bool resizeToAvoidBottomInset;
 
+  /// Shows a back button in place of the navigation drawer.
+  final bool showBackButton;
+
   const CommonScaffold({
     super.key,
     required this.body,
@@ -25,6 +28,7 @@ class CommonScaffold extends StatelessWidget {
     required this.index,
     this.bottomNavigationBar,
     this.resizeToAvoidBottomInset = true,
+    this.showBackButton = false,
   });
 
   @override
@@ -36,7 +40,9 @@ class CommonScaffold extends StatelessWidget {
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       appBar: AppBar(
         leading: Builder(builder: (context) {
+          if (showBackButton) return const BackButton(color: colorOnPrimary);
           return IconButton(
+            tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
             onPressed: () {
               Scaffold.of(context).openDrawer();
             },
@@ -96,9 +102,7 @@ class CommonScaffold extends StatelessWidget {
           if (actions != null) ...actions!,
         ],
       ),
-      drawer: BMDrawer(
-        selectedIndex: index,
-      ),
+      drawer: showBackButton ? null : BMDrawer(selectedIndex: index),
       body: SafeArea(
         top: false,
         child: body,

@@ -155,8 +155,6 @@ void main() {
     for (final save in [false, true]) {
       await tester.tap(find.byIcon(Icons.edit));
       await settle(tester);
-      await tester.tap(find.text('Yes'));
-      await settle(tester);
       final editor = tester.widget<BadgeTextInputField>(field).controller;
       await waitFor(() => editor.text == 'Saved');
       expect(draft.text, 'My draft');
@@ -194,6 +192,9 @@ void main() {
         await tester.tap(find.byIcon(Icons.close));
         await settle(tester);
         await tester.binding.handlePopRoute();
+        await settle(tester);
+        await tester.tap(find.text('Discard'));
+        await settle(tester);
         expect(file.readAsStringSync(), original);
       }
       await settle(tester);

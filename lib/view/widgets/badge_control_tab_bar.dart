@@ -30,7 +30,7 @@ class BadgeControlTabBar extends StatelessWidget {
           fontWeight: FontWeight.w500,
         ),
         labelColor: colorOnSurface,
-        unselectedLabelColor: mdGrey400,
+        unselectedLabelColor: colorNeutralDark,
         indicatorColor: colorPrimary,
         controller: controller,
         splashFactory: InkRipple.splashFactory,

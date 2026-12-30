@@ -15,7 +15,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/badge_animation/ani_splitting.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
-import 'package:badgemagic/others/localization_service.dart';
 import 'package:get_it/get_it.dart';
 
 Map<int, Speed> speedMap = {
@@ -371,28 +370,4 @@ class SavedBadgeProvider extends ChangeNotifier {
   }
 
   Map<String, dynamic> getSavedBadgeDataMap() => savedBadgeData;
-
-  Future<bool> showEditBadgeConfirmation(BuildContext context) async {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.editBadge),
-        content: Text(l10n.editBadgeConfirmation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.no),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.yes),
-          ),
-        ],
-      ),
-    );
-
-    return result ?? false;
-  }
 }
