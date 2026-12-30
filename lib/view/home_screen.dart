@@ -416,10 +416,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
   void dispose() {
     _isSaving.dispose();
     _debounceTimer?.cancel();
-    if (_saveTimer?.isActive ?? false) {
-      _saveTimer!.cancel();
-      savePreferences();
-    }
+    _saveDraftNow();
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
     inlineImageController.removeListener(_debouncedSavePreferences);
@@ -434,7 +431,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
-      if (inlineImageController.text.trim().isEmpty &&
+      if (!animationProvider.isSceneActive &&
+          inlineImageController.text.trim().isEmpty &&
           _cachedText.trim().isNotEmpty) {
         inlineImageController.text = _cachedText;
       }
@@ -446,6 +444,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
       if (mounted) setState(() {});
     } else if (state == AppLifecycleState.paused) {
       _cachedText = inlineImageController.text;
+      _saveDraftNow();
       animationProvider.stopAnimation();
     } else if (state == AppLifecycleState.inactive) {
       animationProvider.stopAnimation();
@@ -996,6 +995,13 @@ class _BadgeEditorState extends State<_BadgeEditor>
     _lastDraft = draft;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 500), savePreferences);
+  }
+
+  /// Stores a waiting change at once, because the editor may be gone soon.
+  void _saveDraftNow() {
+    if (!(_saveTimer?.isActive ?? false)) return;
+    _saveTimer!.cancel();
+    savePreferences();
   }
 
   void _showMoreOptionsBottomSheet(BuildContext context, BleDevice device,

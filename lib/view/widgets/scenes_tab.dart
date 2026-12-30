@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:badgemagic/badge_animation/ani_equalizer.dart';
+import 'package:badgemagic/badge_animation/ani_feet.dart';
 import 'package:badgemagic/badge_animation/ani_pacman.dart';
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
 import 'package:badgemagic/constants.dart';
@@ -81,14 +82,21 @@ class ScenesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    final animations = context.watch<AnimationBadgeProvider>();
+    // The provider also reports every frame, which changes nothing here.
+    final (:playsGif, :playing, :isActive) = context.select(
+      (AnimationBadgeProvider animations) => (
+        playsGif: animations.isGifActive,
+        playing: animations.getAnimationIndex(),
+        isActive: animations.isSceneActive,
+      ),
+    );
 
     final tiles = <_SceneTile>[
       for (final gif in presetGifs)
         _SceneTile(
           key: ValueKey('gif_${gif['path']}'),
           label: localizedGifLabel(l10n, gif['path']!),
-          isSelected: animations.isGifActive && selectedGifPath == gif['path'],
+          isSelected: playsGif && selectedGifPath == gif['path'],
           onTap: () => onGifSelected(gif['path']!),
           preview: _AnimatingGifLedPreview(assetPath: gif['path']!),
         ),
@@ -110,7 +118,7 @@ class ScenesTab extends StatelessWidget {
         _SceneTile(
           key: ValueKey('ani_$index'),
           label: label,
-          isSelected: animations.isAnimationActive(animationMap[index]),
+          isSelected: playing == index,
           onTap: () => onSceneSelected(index),
           preview: _AnimatingLedPreview(animation: animationMap[index]!),
         ),
@@ -119,7 +127,7 @@ class ScenesTab extends StatelessWidget {
     return Column(
       children: [
         _SceneStatus(
-          isActive: animations.isSceneActive,
+          isActive: isActive,
           onStopped: onStopped,
         ),
         Expanded(
@@ -196,6 +204,9 @@ class _SceneTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
         child: Card(
@@ -279,6 +290,7 @@ class _AnimatingLedPreviewState extends State<_AnimatingLedPreview> {
   late final BadgeAnimation _animation = switch (widget.animation) {
     PacmanClassicAnimation() => PacmanClassicAnimation(),
     EqualizerAnimation() => EqualizerAnimation(),
+    FeetAnimation() => FeetAnimation(),
     final animation => animation,
   };
   List<List<bool>> _grid = _blank();

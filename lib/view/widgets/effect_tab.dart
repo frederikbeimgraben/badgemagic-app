@@ -4,20 +4,8 @@ import 'package:get_it/get_it.dart';
 import 'package:badgemagic/view/widgets/effects_container.dart';
 import 'package:material_ui/material_ui.dart';
 
-class EffectTab extends StatefulWidget {
-  const EffectTab({
-    super.key,
-  });
-
-  @override
-  State<EffectTab> createState() => _EffectsTabState();
-}
-
-class _EffectsTabState extends State<EffectTab> {
-  @override
-  void initState() {
-    super.initState();
-  }
+class EffectTab extends StatelessWidget {
+  const EffectTab({super.key});
 
   @override
   Widget build(BuildContext context) {

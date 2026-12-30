@@ -146,6 +146,9 @@ void main() {
 
     testWidgets('the text survives a restart with $scene', (tester) async {
       await openCreate(tester);
+      await openTab(tester, 'motion');
+      await tester.tap(find.text('Up'));
+      await settle(tester);
       await openTab(tester, 'scenes');
       await tapScene(tester, scene);
       await close(tester);
@@ -155,18 +158,67 @@ void main() {
 
       await openCreate(tester, text: '');
       await openTab(tester, 'scenes');
+      // GIFs are not stored.
+      expect(animation.isSceneActive, scene == 'ani_10');
       if (animation.isSceneActive) {
         expect(text(), isEmpty);
         await tester.tap(find.text('Switch off'));
         await settle(tester);
       }
       expect(text(), 'Hello');
+      expect(animation.getAnimationIndex(), 2);
       final prefs = await SharedPreferences.getInstance();
       await tester.pump(const Duration(seconds: 1));
       expect(prefs.getString('badge_hidden_text'), isNull);
       await close(tester);
     });
   }
+
+  for (final scene in ['ani_10', 'gif_assets/gifs/bounce.gif']) {
+    testWidgets('$scene goes on after a look at another app', (tester) async {
+      final binding = tester.binding;
+      await openCreate(tester);
+      // Leaving the app once remembers the text.
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      await openTab(tester, 'scenes');
+      await tapScene(tester, scene);
+
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(animation.isSceneActive, isTrue);
+      expect(images.hiddenText?.text, 'Hello');
+      final frames = <String>{};
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        frames.add('${animation.getPaintGrid()}');
+      }
+      expect(frames.length, greaterThan(1));
+      await close(tester);
+    });
+  }
+
+  testWidgets('scenes have a name for screen readers', (tester) async {
+    await openCreate(tester);
+    await openTab(tester, 'scenes');
+    await tapScene(tester, 'ani_10');
+    expect(
+        tester.getSemantics(find.bySemanticsLabel('Chevron')),
+        isSemantics(
+            label: 'Chevron',
+            isButton: true,
+            isSelected: true,
+            hasTapAction: true));
+    await close(tester);
+  });
 
   testWidgets('frames of a splitting text come back too', (tester) async {
     await openCreate(tester, text: 'A');

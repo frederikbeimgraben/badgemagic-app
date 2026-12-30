@@ -397,6 +397,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
     if (message.isNotEmpty) {
       clearGif();
     } else if (_isGif) {
+      if (!(_timer?.isActive ?? false)) startTimer();
       return;
     }
     bool isSpecial = isSpecialAnimationSelected();
