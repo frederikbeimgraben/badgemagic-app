@@ -207,7 +207,7 @@ class _TransferDialogState extends State<_TransferDialog> {
                         TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
                   ),
                   onPressed: _selectedBadges.isEmpty ? null : _confirmBadges,
-                  child: Text(l10n.transferButton),
+                  child: Text(l10n.send),
                 ),
             ],
           );
