@@ -139,6 +139,7 @@ void main() {
   });
 
   test('Text size scales the selectable fonts and notifies once', () {
+    fontProvider.changeFont('Roboto');
     int notifications = 0;
     fontProvider.addListener(() => notifications++);
     final medium = fontProvider.selectedTextStyle.fontSize!;

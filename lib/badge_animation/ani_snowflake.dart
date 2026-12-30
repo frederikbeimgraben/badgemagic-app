@@ -21,7 +21,7 @@ class SnowFlakeAnimation extends BadgeAnimation {
       currentPage = (animationIndex ~/ singlePageDuration) % totalPages;
       startColOffset = currentPage * badgeWidth;
     } else {
-      horizontalOffset = (badgeWidth - newWidth) ~/ 2;
+      horizontalOffset = centeredOffset(processGrid, badgeWidth);
     }
 
     int singlePageDuration = badgeHeight * 8;

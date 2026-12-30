@@ -392,8 +392,13 @@ class AnimationBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Counts the calls of [badgeAnimation], so that an older text which takes
+  /// longer to draw does not replace a newer one.
+  int _latestDrawing = 0;
+
   void badgeAnimation(
       String message, Converters converters, bool isInverted) async {
+    final drawing = ++_latestDrawing;
     if (message.isNotEmpty) {
       clearGif();
     } else if (_isGif) {
@@ -411,7 +416,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
     // Special animations draw themselves.
     if (message.isEmpty) return;
     List<String> hexString = await converters.messageTohex(message, isInverted);
-    if (_disposed) return;
+    if (_disposed || drawing != _latestDrawing) return;
     List<List<bool>> binaryArray = hexStringToBool(hexString.join());
     setNewGrid(binaryArray);
   }

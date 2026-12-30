@@ -13,7 +13,6 @@ import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -29,35 +28,6 @@ class BadgeTextInputField extends StatelessWidget {
     required this.controller,
     required this.onPrefixTap,
   });
-
-  static TextStyle _getFontStyle(String fontName) {
-    const baseStyle = TextStyle(fontSize: 12);
-    switch (fontName) {
-      case 'Roboto':
-        return GoogleFonts.roboto(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Open Sans':
-        return GoogleFonts.openSans(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Lato':
-        return GoogleFonts.lato(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Poppins':
-        return GoogleFonts.poppins(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Montserrat':
-        return GoogleFonts.montserrat(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Orbitron':
-        return GoogleFonts.orbitron(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Lexend':
-        return GoogleFonts.lexend(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      default:
-        return baseStyle;
-    }
-  }
 
   static const Map<String, int> _charLedWidths = {
     '0': 8,
@@ -277,7 +247,8 @@ class BadgeTextInputField extends StatelessWidget {
             isAnimationMode: isAnimationMode,
           ),
           style: fontProvider.selectedFont != null
-              ? _getFontStyle(fontProvider.selectedFont!).copyWith(fontSize: 14)
+              ? FontProvider.styleOf(fontProvider.selectedFont!)
+                  .copyWith(fontSize: 14)
               : const TextStyle(fontSize: 14),
           decoration: flutter_material.InputDecoration(
             border: flutter_material.OutlineInputBorder(

@@ -13,7 +13,8 @@ class LaserAnimation extends BadgeAnimation {
 
     int startCol = currentFrame * badgeWidth;
 
-    int horizontalOffset = (badgeWidth - newWidth).clamp(0, badgeWidth) ~/ 2;
+    int horizontalOffset =
+        framesCount > 1 ? 0 : centeredOffset(processGrid, badgeWidth);
 
     var totalAnimationLength = badgeWidth * 2;
     int frame = animationIndex % totalAnimationLength;

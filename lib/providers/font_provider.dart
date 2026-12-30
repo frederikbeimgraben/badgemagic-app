@@ -46,40 +46,73 @@ class FontProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Size and weight of the small fonts. Bold strokes are between one and two
+  /// LEDs wide at this size, so lighter ones look more even.
+  static const Map<String, (double, FontWeight)> _smallFonts = {
+    'Roboto': (9.85, FontWeight.w500),
+    'Open Sans': (9.4, FontWeight.w500),
+    'Lato': (9.7, FontWeight.w400),
+    'Poppins': (9.65, FontWeight.w500),
+    'Montserrat': (10, FontWeight.w500),
+    'Orbitron': (9.35, FontWeight.w500),
+    'Lexend': (9.6, FontWeight.w400),
+  };
+
+  /// Factor for the size of the large fonts, relative to the medium ones.
+  static const double _largeScale = 1.29;
+
+  /// The style for drawing the text on the badge.
+  ///
+  /// Every variant that this uses has to be in `assets/fonts`, so that it is
+  /// also there without a network connection.
   TextStyle get selectedTextStyle {
-    final style = _mediumTextStyle;
-    return style.copyWith(fontSize: style.fontSize! * _textSize.fontScale);
+    final font = _selectedFont;
+    if (font == null) return styleOf(null);
+    switch (_textSize) {
+      case BadgeTextSize.small:
+        final (size, weight) = _smallFonts[font]!;
+        return styleOf(font, fontSize: size, fontWeight: weight);
+      case BadgeTextSize.medium:
+        return styleOf(font);
+      case BadgeTextSize.large:
+        final medium = styleOf(font);
+        return medium.copyWith(fontSize: medium.fontSize! * _largeScale);
+    }
   }
 
-  TextStyle get _mediumTextStyle {
-    const baseStyle = TextStyle(fontSize: 12, color: Colors.black);
-    if (_selectedFont == null) return baseStyle;
+  /// The style of [font] at medium size, unless another size is given.
+  static TextStyle styleOf(String? font,
+      {double? fontSize, FontWeight? fontWeight}) {
+    final style = TextStyle(
+      fontSize: fontSize ?? (font == 'Orbitron' ? 10 : 12),
+      fontWeight:
+          fontWeight ?? (font == 'Poppins' ? FontWeight.w500 : FontWeight.w700),
+      color: Colors.black,
+    );
+    return switch (font) {
+      'Roboto' => GoogleFonts.roboto(textStyle: style),
+      'Open Sans' => GoogleFonts.openSans(textStyle: style),
+      'Lato' => GoogleFonts.lato(textStyle: style),
+      'Poppins' => GoogleFonts.poppins(textStyle: style),
+      'Montserrat' => GoogleFonts.montserrat(textStyle: style),
+      'Orbitron' => GoogleFonts.orbitron(textStyle: style),
+      'Lexend' => GoogleFonts.lexend(textStyle: style),
+      _ => const TextStyle(fontSize: 12, color: Colors.black),
+    };
+  }
 
-    switch (_selectedFont!) {
-      case 'Roboto':
-        return GoogleFonts.roboto(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Open Sans':
-        return GoogleFonts.openSans(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Lato':
-        return GoogleFonts.lato(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Poppins':
-        return GoogleFonts.poppins(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w500));
-      case 'Montserrat':
-        return GoogleFonts.montserrat(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      case 'Orbitron':
-        return GoogleFonts.orbitron(
-            textStyle:
-                baseStyle.copyWith(fontSize: 10, fontWeight: FontWeight.w700));
-      case 'Lexend':
-        return GoogleFonts.lexend(
-            textStyle: baseStyle.copyWith(fontWeight: FontWeight.w700));
-      default:
-        return baseStyle;
+  static final Set<String> _loadedFamilies = {};
+
+  /// Waits until the font of [style] can be drawn. Until then, text appears in
+  /// a font of the system.
+  static Future<void> ensureLoaded(TextStyle style) async {
+    final family = style.fontFamily;
+    if (family == null || _loadedFamilies.contains(family)) return;
+    try {
+      await GoogleFonts.pendingFonts();
+    } catch (_) {
+      // Another font could not be downloaded. The ones here are in the app.
     }
+    _loadedFamilies.add(family);
   }
 }
