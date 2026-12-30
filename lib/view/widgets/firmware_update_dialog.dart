@@ -275,7 +275,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
                       await _skipVersionPermanently(widget.version);
                     }
                     if (!context.mounted) return;
-                    GetIt.instance<FirmwareFlashState>().showUpdate = true;
+                    GetIt.instance<FirmwareFlashState>().requestShowUpdate();
                     final navigator = Navigator.of(context)..pop();
                     if (navigator.canPop()) {
                       // Another screen covers the bottom bar.

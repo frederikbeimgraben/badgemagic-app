@@ -72,8 +72,6 @@ class SettingsScreenState extends State<SettingsScreen> {
   final _flash = GetIt.instance<FirmwareFlashState>();
   Map<String, dynamic>? get _availableUpdate => _flash.availableUpdate;
   final _updateKey = GlobalKey();
-  bool viaUSB = true;
-  bool viaBLE = true;
 
   HardwareVariant? _selectedHardwareVariant;
 
@@ -92,16 +90,31 @@ class SettingsScreenState extends State<SettingsScreen> {
     _initForegroundTask();
   }
 
-  void _rebuild() => setState(() {});
+  void _rebuild() {
+    setState(() {});
+    _scrollToUpdate();
+  }
 
-  /// Offers the ways to update that the release supports.
-  void _setUpdateMethods() {
-    final update = _availableUpdate;
-    viaUSB = (Platform.isAndroid || Platform.isLinux) &&
-        (_developerMode || update?['hasUsbFirmware'] == true);
-    // COMMENT THIS LINE TO TEST HARDCODED FIRMWARE ^._.^
-    viaBLE =
-        _developerMode || _testerBleMode || update?['hasOtaFirmware'] == true;
+  /// Whether the found update can be written over USB from this device.
+  bool get viaUSB =>
+      (Platform.isAndroid || Platform.isLinux) &&
+      (_developerMode || _availableUpdate?['hasUsbFirmware'] == true);
+
+  /// Whether the found update can be written over Bluetooth.
+  // COMMENT THIS LINE TO TEST HARDCODED FIRMWARE ^._.^
+  bool get viaBLE =>
+      _developerMode ||
+      _testerBleMode ||
+      _availableUpdate?['hasOtaFirmware'] == true;
+
+  /// Scrolls to the found update if the update dialog has asked for it.
+  void _scrollToUpdate() {
+    if (!_flash.showUpdate) return;
+    _flash.showUpdate = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final update = _updateKey.currentContext;
+      if (update != null) Scrollable.ensureVisible(update, alignment: 0.5);
+    });
   }
 
   void _initForegroundTask() {
@@ -181,16 +194,9 @@ class SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _testerBleMode = prefs.getBool(_testerBleModeKey) ?? false;
       _developerMode = prefs.getBool(_developerModeKey) ?? false;
-      _setUpdateMethods();
     });
     // Developer mode adds entries above the update.
-    if (_flash.showUpdate) {
-      _flash.showUpdate = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final update = _updateKey.currentContext;
-        if (update != null) Scrollable.ensureVisible(update, alignment: 0.5);
-      });
-    }
+    _scrollToUpdate();
   }
 
   Future<void> _saveSecureConnectionSetting(bool value) async {
@@ -253,7 +259,6 @@ class SettingsScreenState extends State<SettingsScreen> {
       setState(() {
         _isCheckingUpdate = false;
         if (updateInfo != null) {
-          _setUpdateMethods();
         } else {
           _updateStatusMessage = l10n.alreadyUpdatedStatusMessage;
         }
@@ -645,7 +650,6 @@ class SettingsScreenState extends State<SettingsScreen> {
                       onChanged: (bool value) {
                         setState(() {
                           _developerMode = value;
-                          _setUpdateMethods();
                         });
                         _saveDeveloperMode(value);
                         ToastUtils().showToast(
@@ -691,7 +695,6 @@ class SettingsScreenState extends State<SettingsScreen> {
                         onChanged: (bool value) {
                           setState(() {
                             _testerBleMode = value;
-                            _setUpdateMethods();
                           });
                           _saveTesterBleMode(value);
                         },

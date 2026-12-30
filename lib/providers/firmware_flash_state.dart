@@ -19,8 +19,13 @@ class FirmwareFlashState extends ChangeNotifier {
   /// The written share, or null while it is unknown.
   double? get progress => _progress;
 
-  /// Whether the settings should scroll to the update when they open next.
+  /// Whether the settings should scroll to the update now or when they open next.
   bool showUpdate = false;
+
+  void requestShowUpdate() {
+    showUpdate = true;
+    notifyListeners();
+  }
 
   void setAvailableUpdate(Map<String, dynamic>? update) {
     _availableUpdate = update;

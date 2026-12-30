@@ -222,7 +222,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
             downloadUrl: updateInfo['downloadUrl'] as String? ?? '',
             // The same rule as in the settings, where the update starts.
             offersBluetooth: updateInfo['hasOtaFirmware'] == true ||
-                (prefs.getBool('developer_mode') ?? false),
+                prefs.getBool('developer_mode') == true ||
+                prefs.getBool('tester_ble_mode') == true,
           );
         },
       );

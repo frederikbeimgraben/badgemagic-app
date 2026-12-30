@@ -294,6 +294,20 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('An update found while the settings are open can be started',
+      (tester) async {
+    await pumpMain(tester);
+    await tapAndSettle(tester, destination('Settings'));
+    GetIt.instance<FirmwareFlashState>()
+      ..setAvailableUpdate(
+          {'version': '9.9', 'date': '', 'hasOtaFirmware': true})
+      ..requestShowUpdate();
+    await settle(tester);
+    expect(find.text('Flash via BLE').hitTestable(), findsOneWidget);
+    expect(GetIt.instance<FirmwareFlashState>().showUpdate, isFalse);
+    await close(tester);
+  });
+
   testWidgets('Firmware progress is still shown after a look at another page',
       (tester) async {
     final flash = GetIt.instance<FirmwareFlashState>()
