@@ -70,13 +70,77 @@ List<List<List<bool>>> _fillLastBlock(
 ///
 /// Older versions of the app saved badges in modes that no firmware knows. The
 /// app draws their frames instead, as it does for scenes.
-Message messageForBadge(Message message, {required int frameWidth}) {
+///
+/// [isOpenFirmware] is false if the firmware is unknown. Texts then stay as they
+/// are, because the change for one firmware would shift them on the other.
+Message messageForBadge(Message message,
+    {required int frameWidth, required bool isOpenFirmware}) {
   final frames = message.mode.index > Mode.laser.index
       ? badgeFrames(_sceneOf(message.mode))
       : _storedFrames(message, frameWidth);
-  if (frames == null) return message;
+  if (frames == null) {
+    return isOpenFirmware ? _withoutPaddingPage(message) : message;
+  }
   return framesToMessage(frames, message.speed,
       frameWidth: frameWidth, flash: message.flash, marquee: message.marquee);
+}
+
+/// Text modes in which the open firmware shows a wide text page by page.
+const _pagedModes = {
+  Mode.up,
+  Mode.down,
+  Mode.fixed,
+  Mode.animation,
+  Mode.snowflake,
+  Mode.picture,
+  Mode.laser,
+};
+
+/// Removes the last page of a text if it only holds padding. Otherwise the open
+/// firmware would show an empty page after a text that nearly fills the badge.
+///
+/// An odd number of pages does not fill the last block of 8 columns, so these
+/// are sent twice. The badge then repeats the same pages.
+Message _withoutPaddingPage(Message message) {
+  const frameWidth = openFirmwareFrameWidth;
+  final hex = message.text.join();
+  if (message.frameWidth != null ||
+      !_pagedModes.contains(message.mode) ||
+      // Empty, or from a damaged file. Blocks have 11 bytes.
+      !RegExp(r'^([0-9a-fA-F]{22})+$').hasMatch(hex)) {
+    return message;
+  }
+  final grid = hexStringToBool(hex);
+  var pages = withoutPaddingPage(grid, frameWidth);
+  final width = pages.first.length;
+  if (width == grid.first.length) return message;
+  final isOdd = width % 8 != 0;
+  if (isOdd && width * 2 > maxBadgeFrames * frameWidth) return message;
+
+  if (width == frameWidth) {
+    // The firmware only centers a text that has a single page.
+    final offset = centeredOffset(pages, frameWidth);
+    pages = [
+      for (final row in pages)
+        [
+          ...List.filled(offset, false),
+          ...row.take(frameWidth - offset),
+        ],
+    ];
+  }
+  if (isOdd) {
+    pages = [
+      for (final row in pages) [...row, ...row],
+    ];
+  }
+  return Message(
+    text: Converters.convertBitmapToLEDHex(boolToIntBitmap(pages), false),
+    flash: message.flash,
+    marquee: message.marquee,
+    speed: message.speed,
+    mode: message.mode,
+    animationIndex: message.animationIndex,
+  );
 }
 
 BadgeAnimation _sceneOf(Mode mode) {

@@ -24,21 +24,28 @@ class DataTransferManager {
 
   DataTransferManager(this.data);
 
-  /// Columns per frame on the connected badge. Over USB the firmware is
-  /// unknown, and taken for the open one.
-  int get _frameWidth {
-    final bool isOpenFirmware = connectedDevice == null ||
-        isNextGenBadge == true ||
-        // In case the open firmware is too old for the next-gen service.
-        connectedDevice?.name?.trim().toLowerCase() ==
-            openFirmwareBadgeName.toLowerCase();
-    return isOpenFirmware ? openFirmwareFrameWidth : manufacturerFrameWidth;
+  /// Whether the connected badge has the open firmware, or null over USB, where
+  /// that is unknown.
+  bool? get _isOpenFirmware {
+    if (isNextGenBadge == true) return true;
+    if (connectedDevice == null) return null;
+    // In case the open firmware is too old for the next-gen service.
+    return connectedDevice?.name?.trim().toLowerCase() ==
+        openFirmwareBadgeName.toLowerCase();
   }
 
   Future<List<List<int>>> generateDataChunk() async {
+    final isOpenFirmware = _isOpenFirmware;
     return converter.convert(Data(messages: [
       for (final message in data.messages)
-        messageForBadge(message, frameWidth: _frameWidth),
+        messageForBadge(
+          message,
+          // Frames need one of the widths, so a USB badge gets the open one.
+          frameWidth: isOpenFirmware ?? true
+              ? openFirmwareFrameWidth
+              : manufacturerFrameWidth,
+          isOpenFirmware: isOpenFirmware ?? false,
+        ),
     ]));
   }
 
