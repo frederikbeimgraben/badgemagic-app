@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 
@@ -272,6 +273,54 @@ void main() {
     await pumpHome(tester, screen: const Size(320, 480));
     await openPicker(tester);
     expect(tester.takeException(), isNull);
+    await closeApp(tester);
+  });
+
+  testWidgets('Text size menu changes the size of the badge text',
+      (tester) async {
+    await pumpHome(tester, screen: const Size(320, 480));
+    final fonts = GetIt.instance<FontProvider>();
+    await tester.tap(find.byIcon(Icons.format_size));
+    await settle(tester);
+    expect(tester.getSemantics(find.text('Medium')),
+        isSemantics(label: 'Medium', isSelected: true, hasTapAction: true));
+    expect(tester.getSemantics(find.text('Large')),
+        isSemantics(label: 'Large', isSelected: false, hasTapAction: true));
+    await tester.tap(find.text('Large'));
+    await settle(tester);
+    expect(fonts.textSize, BadgeTextSize.large);
+    expect(tester.takeException(), isNull);
+    await closeApp(tester);
+  });
+
+  testWidgets('Automatic screen breaks follow the text size', (tester) async {
+    // The letters of the test font are about twice as wide as real ones.
+    tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpHome(tester);
+    final field = find.byType(BadgeTextInputField);
+    final animations = tester.element(field).read<AnimationBadgeProvider>();
+    await tester.tap(field);
+    await settle(tester);
+    final fonts = GetIt.instance<FontProvider>();
+    const lettersPerScreen = {
+      BadgeTextSize.small: 7,
+      BadgeTextSize.medium: 5,
+      BadgeTextSize.large: 5,
+    };
+    for (final MapEntry(key: size, value: letters)
+        in lettersPerScreen.entries) {
+      fonts.changeTextSize(size);
+      // Clearing the text also resets the animation.
+      tester.testTextInput.enterText('');
+      await settle(tester);
+      animations.setAnimationMode(animationMap[5]);
+      await settle(tester);
+      tester.testTextInput.enterText('H' * (letters + 1));
+      await settle(tester);
+      expect(images.getController().text, '${'H' * letters}|H',
+          reason: size.name);
+    }
     await closeApp(tester);
   });
 }
