@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/others/badge_emojis.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:flutter/foundation.dart';
@@ -44,6 +47,8 @@ const List<List<String>> _clipartGroups = [
 const Set<String> _hiddenDuplicateAssets = {
   'assets/vectors/clip_arrow_left.svg',
   'assets/vectors/clip_thumbs_up.SVG',
+  // Replaced by the 📷 drawing. Saved badges can still refer to it.
+  'assets/vectors/clip_camera.SVG',
 };
 
 List<int> _groupRank(String assetPath) {
@@ -73,6 +78,7 @@ class _VectorGridViewState extends State<VectorGridView> {
   late final ScrollController _scrollController;
   late final TextEditingController _messageController;
   Set<int> _selectedIndices = {};
+  Set<BadgeEmoji> _selectedEmojis = {};
 
   static final RegExp _placeholderRegExp = RegExp(r'<<(\d+)>>');
 
@@ -90,9 +96,12 @@ class _VectorGridViewState extends State<VectorGridView> {
         .allMatches(_messageController.text)
         .map((m) => int.parse(m.group(1)!))
         .toSet();
-    if (!setEquals(indices, _selectedIndices)) {
+    final emojis = BadgeEmojis.findAll(_messageController.text);
+    if (!setEquals(indices, _selectedIndices) ||
+        !setEquals(emojis, _selectedEmojis)) {
       setState(() {
         _selectedIndices = indices;
+        _selectedEmojis = emojis;
       });
     }
   }
@@ -126,7 +135,10 @@ class _VectorGridViewState extends State<VectorGridView> {
 
     final allKeys = inlineImageProvider.imageCache.keys.toList();
 
-    final savedKeys = allKeys.whereType<List>().toList()
+    final savedKeys = allKeys
+        .whereType<List>()
+        .where((key) => inlineImageProvider.clipartsCache[key.first] != null)
+        .toList()
       ..sort((a, b) {
         final aId = a.isNotEmpty ? a.first.toString() : '';
         final bId = b.isNotEmpty ? b.first.toString() : '';
@@ -146,9 +158,15 @@ class _VectorGridViewState extends State<VectorGridView> {
         return pathFor(a).compareTo(pathFor(b));
       });
 
+    // The new faces follow the face cliparts, which are the first group.
+    final faceKeys =
+        defaultKeys.where((key) => _groupRank(pathFor(key)).first == 0);
     final keys = <dynamic>[
       ...savedKeys,
-      ...defaultKeys,
+      ...faceKeys,
+      ...BadgeEmojis.smileys,
+      ...defaultKeys.skip(faceKeys.length),
+      ...BadgeEmojis.objects,
     ];
 
     return LayoutBuilder(
@@ -191,37 +209,27 @@ class _VectorGridViewState extends State<VectorGridView> {
 
             final imageKey = keys[index - 1];
 
-            final imageBytes = inlineImageProvider.imageCache[imageKey];
+            final emoji = imageKey is BadgeEmoji ? imageKey : null;
+            final leds = switch (imageKey) {
+              BadgeEmoji() => imageKey.matrix,
+              int() => inlineImageProvider.vectorMatrices[imageKey],
+              _ => inlineImageProvider.clipartsCache[imageKey[0]],
+            };
 
-            if (imageBytes == null) {
+            if (leds == null) {
               return const SizedBox.shrink();
             }
 
-            final bool isSelected =
-                _selectedIndices.contains(_indexForKey(imageKey));
-
-            return GestureDetector(
-              onTap: () {
-                widget.editor.insertInlineImage(imageKey);
-              },
-              child: Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.small),
-                  side: isSelected
-                      ? BorderSide(color: colorTextSecondary, width: 2)
-                      : BorderSide.none,
-                ),
-                surfaceTintColor: colorSurface,
-                color: isSelected ? colorBorder : colorSurface,
-                elevation: isSelected ? 4 : 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(2.0),
-                  child: Image.memory(
-                    imageBytes,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.none,
-                  ),
-                ),
+            return _PickerTile(
+              isSelected: emoji != null
+                  ? _selectedEmojis.contains(emoji)
+                  : _selectedIndices.contains(_indexForKey(imageKey)),
+              onTap: () => emoji != null
+                  ? widget.editor.insertText(emoji.characters.first)
+                  : widget.editor.insertInlineImage(imageKey),
+              child: Semantics(
+                label: emoji?.characters.first,
+                child: LedImage(leds),
               ),
             );
           },
@@ -229,4 +237,95 @@ class _VectorGridViewState extends State<VectorGridView> {
       },
     );
   }
+}
+
+class _PickerTile extends StatelessWidget {
+  final bool isSelected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _PickerTile({
+    required this.isSelected,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Card(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.small),
+          side: isSelected
+              ? BorderSide(color: colorTextSecondary, width: 2)
+              : BorderSide.none,
+        ),
+        surfaceTintColor: colorSurface,
+        color: isSelected ? colorBorder : colorSurface,
+        elevation: isSelected ? 4 : 2,
+        child: Padding(
+          padding: const EdgeInsets.all(2.0),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows a drawing the way the badge does, with the same LED size for every
+/// drawing that is not wider than [_minColumns].
+class LedImage extends StatelessWidget {
+  final List<List<int>> leds;
+
+  const LedImage(this.leds, {super.key});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.infinite,
+        painter: _LedPainter(leds, MediaQuery.devicePixelRatioOf(context)),
+      );
+}
+
+class _LedPainter extends CustomPainter {
+  static const int _minColumns = 13;
+  static const int _minRows = 11;
+
+  final List<List<int>> leds;
+  final double devicePixelRatio;
+
+  const _LedPainter(this.leds, this.devicePixelRatio);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final columns = leds.first.length;
+    double snap(double length) =>
+        (length * devicePixelRatio).floorToDouble() / devicePixelRatio;
+
+    // Whole device pixels keep all LEDs the same size.
+    final fitted = math.min(size.width / math.max(columns, _minColumns),
+        size.height / math.max(leds.length, _minRows));
+    final cell = math.max(snap(fitted), 1 / devicePixelRatio);
+    final left = snap((size.width - columns * cell) / 2);
+    final top = snap((size.height - leds.length * cell) / 2);
+    final path = Path();
+    for (int y = 0; y < leds.length; y++) {
+      for (int x = 0; x < columns; x++) {
+        if (leds[y][x] == 0) continue;
+        path.addRect(
+            Rect.fromLTWH(left + x * cell, top + y * cell, cell, cell));
+      }
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.black
+        ..isAntiAlias = false,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LedPainter oldDelegate) =>
+      oldDelegate.leds != leds ||
+      oldDelegate.devicePixelRatio != devicePixelRatio;
 }

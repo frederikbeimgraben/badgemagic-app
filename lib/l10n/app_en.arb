@@ -285,7 +285,7 @@
   "dismissButton": "Dismiss",
   "alreadyUpdatedStatusMessage": "No new firmware versions found",
   "checkFirmwareFailed": "Firmware update check failed, please retry",
-  "notSupportedEmojis": "System emojis are not supported",
+  "notSupportedEmojis": "This emoji is not supported yet",
   "firmwareDownloadProgress": "Firmware download in progress...",
   "writingOnUsbIsp": "Writing on USB ISP...",
   "flashUsbProgress": "Flash USB: {progress}%",

@@ -1,6 +1,6 @@
-import 'dart:ui' as ui;
-
+import 'package:badgemagic/others/badge_emojis.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
+import 'package:badgemagic/others/clipart_image_processor.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +13,7 @@ class InlineImageProvider extends ChangeNotifier {
   InlineImageProvider.forEditor(InlineImageProvider library) {
     vectors = library.vectors;
     imageCache = library.imageCache;
+    vectorMatrices = library.vectorMatrices;
     clipartsCache = library.clipartsCache;
   }
 
@@ -91,6 +92,13 @@ class InlineImageProvider extends ChangeNotifier {
 
   Map<Object, Uint8List?> imageCache = {};
 
+  /// The LEDs of each built-in clipart, by its index in [vectors].
+  Map<int, List<List<int>>> vectorMatrices = {};
+
+  /// The LEDs that [emoji] lights up, or null while cliparts are loading.
+  List<List<int>>? ledsOf(BadgeEmoji emoji) =>
+      emoji.matrix ?? vectorMatrices[vectors.indexOf(emoji.asset!)];
+
   void notify() {
     notifyListeners();
   }
@@ -112,11 +120,10 @@ class InlineImageProvider extends ChangeNotifier {
     FileHelper fileHelper = FileHelper();
     await initVectors();
     for (int x = 0; x < vectors.length; x++) {
-      ui.Image image = await imageUtils.generateImageView(vectors[x]);
-      ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
-      var unit8List = byteData!.buffer.asUint8List();
-      imageCache[x] = unit8List;
+      final matrix = await imageUtils.generateLedHexMatrix(vectors[x]);
+      vectorMatrices[x] = matrix;
+      imageCache[x] = await imageUtils
+          .convert2DListToUint8List(ClipartImageProcessor.enlarge(matrix, 6));
     }
     await fileHelper.loadImageCacheFromFiles();
     isCacheInitialized = true;
@@ -131,14 +138,18 @@ class InlineImageProvider extends ChangeNotifier {
       index = key[1];
     }
     logger.d('Inserting image at index: $index');
-    String placeholder = index < 10 ? '<<0$index>>' : '<<$index>>';
+    insertText(index < 10 ? '<<0$index>>' : '<<$index>>');
+  }
+
+  /// Inserts [text] at the cursor of the active text field.
+  void insertText(String text) {
     final target = activeFrameController ?? message;
     int cursorPos =
         target.selection.baseOffset == -1 ? 0 : target.selection.baseOffset;
     String beforeCursor = target.text.substring(0, cursorPos);
     String afterCursor = target.text.substring(cursorPos);
-    target.text = beforeCursor + placeholder + afterCursor;
+    target.text = beforeCursor + text + afterCursor;
     target.selection = TextSelection.fromPosition(
-        TextPosition(offset: cursorPos + placeholder.length));
+        TextPosition(offset: cursorPos + text.length));
   }
 }

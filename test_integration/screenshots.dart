@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:badgemagic/view/widgets/draw_badge.dart';
+import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
+import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:extended_text_field/extended_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,7 +74,7 @@ void main() async {
             (widget.child as Text).data == 'Save',
       );
       await tester.tap(saveBadgeButton);
-      await tester.pumpAndSettle();
+      await pumpUntilGone(tester, find.byType(SaveBadgeDialog));
 
       await tester.tap(inputField);
       await tester.pumpAndSettle();
@@ -88,14 +90,12 @@ void main() async {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
-      final gridViewCard = find.byWidgetPredicate(
-        (widget) =>
-            widget is Card &&
-            widget.child is Padding &&
-            (widget.child as Padding).child is Image,
+      final gridViewCard = find.descendant(
+        of: find.byType(VectorGridView),
+        matching: find.byType(LedImage),
       );
 
-      final targetCard = gridViewCard.at(18);
+      final targetCard = gridViewCard.first;
       await tester.tap(targetCard);
       await tester.pumpAndSettle();
       await tester.tap(prefixIcon);
@@ -113,7 +113,7 @@ void main() async {
       await tester.pumpAndSettle();
 
       await tester.tap(saveBadgeButton);
-      await tester.pumpAndSettle();
+      await pumpUntilGone(tester, find.byType(SaveBadgeDialog));
 
       final invertEffectContainer = find.text('Invert');
       await tester.tap(invertEffectContainer);

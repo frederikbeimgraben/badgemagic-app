@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 
 import 'package:badgemagic/badge_effect/flash_effect.dart';
@@ -21,6 +22,7 @@ import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
 import 'package:badgemagic/view/widgets/speed_dial.dart';
+import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -188,7 +190,7 @@ void main() {
         await tester.tap(find
             .descendant(
                 of: find.byType(BadgeClipartPicker),
-                matching: find.byType(Image))
+                matching: find.byType(LedImage))
             .first);
         await settle(tester);
         expect(editor.text, contains('<<'));
@@ -258,7 +260,7 @@ void main() {
     await pumpHome(tester);
     await openPicker(tester);
     final tiles = find.descendant(
-        of: find.byType(BadgeClipartPicker), matching: find.byType(Image));
+        of: find.byType(BadgeClipartPicker), matching: find.byType(LedImage));
     await tester.tap(tiles.at(0));
     await tester.tap(tiles.at(1));
     await settle(tester);
@@ -266,6 +268,97 @@ void main() {
     expect(RegExp(r'<<\d+>>').allMatches(images.getController().text),
         hasLength(2));
     expect(find.byType(BadgeClipartPicker), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('Emojis can be picked and typed', (tester) async {
+    await pumpHome(tester);
+    await openPicker(tester);
+    final emoji = find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == '😀');
+    await tester.tap(emoji);
+    await tester.tap(emoji);
+    await settle(tester);
+    expect(images.getController().text, '😀😀');
+    final field = find.byType(BadgeTextInputField);
+    expect(find.descendant(of: field, matching: find.byType(LedImage)),
+        findsNWidgets(2));
+    expect(find.byType(BadgeClipartPicker), findsOneWidget);
+
+    // A typed emoji sends the same LEDs as the clipart it stands for.
+    final index = images.vectors.indexOf('assets/vectors/clip_thumb_up.SVG');
+    await tester.runAsync(() async {
+      expect(await Converters().messageTohex('A👍B', false),
+          await Converters().messageTohex('A<<$index>>B', false));
+    });
+    await closeApp(tester);
+  });
+
+  testWidgets('Typed emojis can be deleted one by one', (tester) async {
+    await pumpHome(tester);
+    final field = find.byType(BadgeTextInputField);
+    final drawings =
+        find.descendant(of: field, matching: find.byType(LedImage));
+    await tester.tap(field);
+    await settle(tester);
+
+    void type(String text) =>
+        tester.testTextInput.updateEditingValue(TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ));
+
+    type('A😀❤️');
+    await settle(tester);
+    expect(images.getController().text, 'A😀❤️');
+    expect(drawings, findsNWidgets(2));
+
+    // Keyboards remove a whole emoji with each backspace.
+    for (final (text, count) in [('A😀', 1), ('A', 0)]) {
+      type(text);
+      await settle(tester);
+      final controller = images.getController();
+      expect(controller.text, text);
+      expect(controller.selection.baseOffset, text.length);
+      expect(drawings, findsNWidgets(count));
+      expect(tester.takeException(), isNull);
+    }
+    await closeApp(tester);
+  });
+
+  testWidgets('Tall drawings stay inside their tile', (tester) async {
+    await tester.pumpWidget(Center(
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: LedImage([
+          for (int i = 0; i < 20; i++) [1, 1, 1],
+        ]),
+      ),
+    ));
+    final box = tester.renderObject(find.descendant(
+        of: find.byType(LedImage), matching: find.byType(CustomPaint)));
+    expect(
+        box,
+        paints
+          ..path(
+              includes: const [Offset(20, 20)],
+              excludes: const [Offset(20, -1), Offset(20, 41)]));
+  });
+
+  testWidgets('Saved cliparts appear in the open picker', (tester) async {
+    await pumpHome(tester);
+    await openPicker(tester);
+    final tiles = find.descendant(
+        of: find.byType(BadgeClipartPicker), matching: find.byType(LedImage));
+    final leds = [
+      for (int i = 0; i < 11; i++) [1, 0, 1],
+    ];
+    await tester.runAsync(() => FileHelper().saveImageWithName([
+          for (final row in leds) [for (final led in row) led == 1]
+        ], 'mine'));
+    await settle(tester);
+    expect(tester.widget<LedImage>(tiles.first).leds, leds);
     await closeApp(tester);
   });
 

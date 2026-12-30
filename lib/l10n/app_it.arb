@@ -196,7 +196,7 @@
   "dismissButton": "Chiudi",
   "alreadyUpdatedStatusMessage": "Nessuna nuova versione del firmware trovata",
   "checkFirmwareFailed": "Controllo aggiornamento firmware fallito, riprova",
-  "notSupportedEmojis": "Le emoji di sistema non sono supportate",
+  "notSupportedEmojis": "Questa emoji non è ancora supportata",
   "firmwareDownloadProgress": "Download firmware in corso...",
   "writingOnUsbIsp": "Scrittura su USB ISP...",
   "flashUsbProgress": "Flash USB: {progress}%",

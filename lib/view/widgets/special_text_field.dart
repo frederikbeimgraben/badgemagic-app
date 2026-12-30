@@ -1,4 +1,6 @@
+import 'package:badgemagic/others/badge_emojis.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:extended_text_field/extended_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -89,6 +91,7 @@ class HiddenDivider extends SpecialText {
 
 class ImageBuilder extends SpecialTextSpanBuilder {
   final bool isAnimationMode;
+  final InlineImageProvider _images = GetIt.instance.get<InlineImageProvider>();
 
   ImageBuilder({this.isAnimationMode = false});
 
@@ -115,21 +118,49 @@ class ImageBuilder extends SpecialTextSpanBuilder {
     List<InlineSpan> newChildren = [];
 
     void processTextSpan(TextSpan span) {
-      if (span.text != null && span.text!.contains('|')) {
-        final parts = span.text!.split('|');
-        for (int i = 0; i < parts.length; i++) {
-          if (parts[i].isNotEmpty) {
-            newChildren.add(TextSpan(text: parts[i], style: span.style));
-          }
-          if (i < parts.length - 1) {
-            newChildren.add(isAnimationMode
-                ? ScreenDivider(span.style).finishText()
-                : HiddenDivider(span.style).finishText());
-          }
-        }
-      } else {
+      final text = span.text;
+      if (text == null) {
         newChildren.add(span);
+        return;
       }
+      int textStart = 0;
+      void addTextUntil(int end) {
+        if (end > textStart) {
+          newChildren.add(TextSpan(
+              text: text.substring(textStart, end), style: span.style));
+        }
+      }
+
+      int i = 0;
+      while (i < text.length) {
+        if (text[i] == '|') {
+          addTextUntil(i);
+          newChildren.add(isAnimationMode
+              ? ScreenDivider(span.style).finishText()
+              : HiddenDivider(span.style).finishText());
+          textStart = ++i;
+          continue;
+        }
+        final match = BadgeEmojis.matchAt(text, i);
+        final leds = match == null ? null : _images.ledsOf(match.emoji);
+        if (match == null || leds == null) {
+          i++;
+          continue;
+        }
+        addTextUntil(i);
+        newChildren.add(ExtendedWidgetSpan(
+          actualText: text.substring(i, i + match.length),
+          start: kInlineImageSentinelStart,
+          alignment: PlaceholderAlignment.middle,
+          child: SizedBox(
+            width: 25.w,
+            height: 20.h,
+            child: LedImage(leds),
+          ),
+        ));
+        textStart = i += match.length;
+      }
+      addTextUntil(text.length);
     }
 
     if (originalSpan.children != null) {

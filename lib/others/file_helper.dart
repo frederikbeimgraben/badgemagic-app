@@ -39,7 +39,7 @@ class FileHelper {
   }
 
   Future<void> generateClipartCache() async {
-    imageCacheProvider.clipartsCache.clear();
+    final cliparts = <String, List<List<int>>>{};
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     for (final file in files) {
@@ -56,11 +56,15 @@ class FileHelper {
                 row.any((pixel) => pixel != 0 && pixel != 1))) {
           continue;
         }
-        imageCacheProvider.clipartsCache[file.uri.pathSegments.last] = rows;
+        cliparts[file.uri.pathSegments.last] = rows;
       } catch (e) {
         logger.i('Error loading clipart ${file.path}: $e');
       }
     }
+    imageCacheProvider.clipartsCache
+      ..clear()
+      ..addAll(cliparts);
+    imageCacheProvider.notify();
   }
 
   void removeFromCache(int key) {
@@ -76,6 +80,7 @@ class FileHelper {
         imageData.map((list) => list.cast<int>()).toList();
     Uint8List imageBytes =
         await imageUtils.convert2DListToUint8List(intImageData);
+    imageCacheProvider.clipartsCache[filename] = intImageData;
     addToCache(imageBytes, filename);
   }
 
@@ -532,11 +537,8 @@ class FileHelper {
         await FileStorage.write(newFilename, content);
 
         final List<List<dynamic>> imageData = decodedData.cast<List<dynamic>>();
-        List<List<int>> intImageData =
-            imageData.map((list) => list.cast<int>()).toList();
 
         await _addImageDataToCache(imageData, newFilename);
-        imageCacheProvider.clipartsCache[newFilename] = intImageData;
 
         logger.d('Clipart imported successfully: $newFilename');
         ToastUtils().showToast('Clipart imported successfully!');

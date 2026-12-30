@@ -255,7 +255,7 @@
   "dismissButton": "বাদ দিন",
   "alreadyUpdatedStatusMessage": "কোনো নতুন ফার্মওয়্যার সংস্করণ পাওয়া যায়নি",
   "checkFirmwareFailed": "ফার্মওয়্যার হালনাগাদ যাচাই ব্যর্থ হয়েছে, অনুগ্রহ করে আবার চেষ্টা করুন",
-  "notSupportedEmojis": "সিস্টেম ইমোজি সমর্থিত নয়",
+  "notSupportedEmojis": "এই ইমোজিটি এখনও সমর্থিত নয়",
   "firmwareDownloadProgress": "ফার্মওয়্যার ডাউনলোড চলছে...",
   "writingOnUsbIsp": "USB ISP-তে লেখা হচ্ছে...",
   "flashUsbProgress": "USB ফ্ল্যাশ: {progress}%",
