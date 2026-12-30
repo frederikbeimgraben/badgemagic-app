@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'dart:async';
 import 'package:badgemagic/communication/base_ble_state.dart';
+import 'package:badgemagic/communication/bluetooth_check.dart';
 import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/connect_state.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
@@ -16,7 +16,6 @@ import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 import 'package:get_it/get_it.dart';
@@ -219,30 +218,9 @@ class BadgeMessageProvider {
       }
     }
 
-    if (Platform.isAndroid) {
-      PermissionStatus connectStatus = await Permission.bluetoothConnect.status;
-
-      if (!connectStatus.isGranted) {
-        connectStatus = await Permission.bluetoothConnect.request();
-
-        if (!connectStatus.isGranted) {
-          bleDialogController.update(BleDialogStatus.error, l10n.turnBLEOn);
-          return null;
-        }
-      }
-    }
-
-    AvailabilityState adapterState =
-        await UniversalBle.getBluetoothAvailabilityState();
-
-    if (adapterState != AvailabilityState.poweredOn) {
-      try {
-        await UniversalBle.enableBluetooth();
-      } catch (e) {
-        bleDialogController.update(
-            BleDialogStatus.error, l10n.turnOnBluetoothMessage);
-      }
-      logger.w('Bluetooth is currently disabled/unavailable: $adapterState');
+    final problem = await prepareBluetooth();
+    if (problem != null) {
+      bleDialogController.update(BleDialogStatus.error, problem);
       return null;
     }
 

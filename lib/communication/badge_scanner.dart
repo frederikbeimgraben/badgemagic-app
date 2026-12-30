@@ -15,12 +15,20 @@ class BadgeScanner extends ChangeNotifier {
 
   final BadgeScanMode mode;
   final Set<String> _allowedNames;
+
+  /// Finds only this badge, whatever its name is.
+  final String? onlyDeviceId;
   final Map<String, BleDevice> _badges = {};
   final Completer<bool> _firstBadge = Completer<bool>();
   StreamSubscription<BleDevice>? _subscription;
+  bool _isScanning = false;
+  bool _isStopped = false;
 
-  BadgeScanner({required this.mode, required List<String> allowedNames})
-      : _allowedNames = allowedNames
+  BadgeScanner({
+    required this.mode,
+    required List<String> allowedNames,
+    this.onlyDeviceId,
+  }) : _allowedNames = allowedNames
             .map((name) => name.trim().toLowerCase())
             .where((name) => name.isNotEmpty)
             .toSet() {
@@ -34,8 +42,10 @@ class BadgeScanner extends ChangeNotifier {
 
   Future<void> start() async {
     await UniversalBle.stopScan();
+    if (_isStopped) return;
     _subscription =
         UniversalBle.scanStream.listen(_onDevice, onError: _onError);
+    _isScanning = true;
     await UniversalBle.startScan(
       scanFilter: ScanFilter(withServices: [serviceUuid]),
     );
@@ -46,10 +56,16 @@ class BadgeScanner extends ChangeNotifier {
       _firstBadge.future.timeout(searchTime, onTimeout: () => false);
 
   Future<void> stop() async {
+    _isStopped = true;
     final subscription = _subscription;
     _subscription = null;
     if (!_firstBadge.isCompleted) _firstBadge.complete(false);
+    // All scanners share one scan, so a late or second stop would end the
+    // scan of the next one.
+    final wasScanning = _isScanning;
+    _isScanning = false;
     await subscription?.cancel();
+    if (!wasScanning) return;
     try {
       await UniversalBle.stopScan();
     } catch (e) {
@@ -81,6 +97,7 @@ class BadgeScanner extends ChangeNotifier {
 
   bool _matches(BleDevice device) {
     if (!device.services.contains(serviceUuid)) return false;
+    if (onlyDeviceId != null) return device.deviceId == onlyDeviceId;
     return mode == BadgeScanMode.any ||
         _allowedNames.contains((device.name ?? '').trim().toLowerCase());
   }

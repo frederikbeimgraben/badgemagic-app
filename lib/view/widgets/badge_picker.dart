@@ -91,15 +91,15 @@ class BadgePicker extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 12, color: colorTextMuted)),
-      secondary: _SignalStrength(rssi: badge.rssi),
+      secondary: SignalStrength(rssi: badge.rssi),
     );
   }
 }
 
-class _SignalStrength extends StatelessWidget {
+class SignalStrength extends StatelessWidget {
   final int? rssi;
 
-  const _SignalStrength({required this.rssi});
+  const SignalStrength({super.key, required this.rssi});
 
   @override
   Widget build(BuildContext context) {

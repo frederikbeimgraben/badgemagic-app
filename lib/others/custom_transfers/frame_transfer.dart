@@ -1,3 +1,7 @@
+import 'package:badgemagic/communication/bluetooth_check.dart';
+import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
+import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:get_it/get_it.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/messages.dart';
@@ -96,7 +100,14 @@ Future<void> transferFrames(
   bool invert = false,
   bool skipAdapterCheck = false,
 }) async {
-  if (!skipAdapterCheck && !await checkAdapterState()) return;
+  if (!skipAdapterCheck) {
+    final problem = await prepareBluetooth();
+    if (problem != null) {
+      GetIt.instance<BleDialogController>()
+          .update(BleDialogStatus.error, problem);
+      return;
+    }
+  }
 
   logger.i('Starting animation transfer (${frames.length} frames)...');
   try {
