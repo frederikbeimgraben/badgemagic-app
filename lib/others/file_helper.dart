@@ -544,7 +544,7 @@ class FileHelper {
         await _addImageDataToCache(imageData, newFilename);
 
         logger.d('Clipart imported successfully: $newFilename');
-        ToastUtils().showToast('Clipart imported successfully!');
+        ToastUtils().showToast('Emoji imported successfully!');
         return true;
       } else {
         throw Exception(

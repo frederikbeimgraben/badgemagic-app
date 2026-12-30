@@ -1,12 +1,10 @@
-import 'dart:typed_data';
-
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/file_helper.dart';
-import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/draw_badge_screen.dart';
 import 'package:badgemagic/view/widgets/badge_delete_dialog.dart';
+import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
@@ -14,7 +12,6 @@ import 'package:get_it/get_it.dart';
 class SavedClipartListView extends StatelessWidget {
   final Map<String, List<List<int>>?> images;
   final FileHelper file = FileHelper();
-  final ImageUtils imageUtils = ImageUtils();
 
   final Future<void> Function(String) refreshClipartCallback;
   final Future<void> Function(String fileName) onClipartSelected;
@@ -41,9 +38,6 @@ class SavedClipartListView extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        final Future<Uint8List?> image =
-            imageUtils.convert2DListToUint8List(imageData);
-
         return Container(
           margin: EdgeInsets.only(bottom: 12.h),
           padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
@@ -62,26 +56,7 @@ class SavedClipartListView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: FutureBuilder<Uint8List?>(
-                  future: image,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return SizedBox(
-                        width: 48.w,
-                        height: 48.h,
-                        child: const CircularProgressIndicator(strokeWidth: 2),
-                      );
-                    } else if (snapshot.hasData && snapshot.data != null) {
-                      return Image.memory(
-                        snapshot.data!,
-                        scale: 0.5,
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
-              ),
+              SizedBox(height: 55.h, child: LedImage(imageData)),
               SizedBox(height: 12.h),
               Wrap(
                 alignment: WrapAlignment.center,

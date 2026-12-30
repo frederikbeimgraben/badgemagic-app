@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:get_it/get_it.dart';
 import 'package:universal_ble/universal_ble.dart';
@@ -9,7 +10,7 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'ble_progress_dialog.dart';
 
 class BleDialogController {
-  final l10n = GetIt.instance.get<LocalizationService>().l10n;
+  AppLocalizations get l10n => GetIt.instance.get<LocalizationService>().l10n;
 
   final ValueNotifier<BleDialogStatus> status =
       ValueNotifier(BleDialogStatus.searching);

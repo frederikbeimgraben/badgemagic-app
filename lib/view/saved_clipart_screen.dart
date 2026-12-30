@@ -3,6 +3,7 @@ import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:badgemagic/providers/main_navigation.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/view/widgets/clipart_list_view.dart';
@@ -12,16 +13,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
+import 'package:provider/provider.dart';
 
 class SavedClipartScreen extends StatefulWidget {
-  const SavedClipartScreen({super.key});
+  /// The tabs of the Library, which this screen is a part of.
+  final PreferredSizeWidget? tabs;
+
+  const SavedClipartScreen({super.key, this.tabs});
 
   @override
   State<SavedClipartScreen> createState() => _SavedClipartScreenState();
 }
 
 class _SavedClipartScreenState extends State<SavedClipartScreen> {
-  InlineImageProvider imageprovider = GetIt.instance<InlineImageProvider>();
+  final InlineImageProvider imageprovider =
+      GetIt.instance<InlineImageProvider>();
   FileHelper file = FileHelper();
   final ImageUtils _imageUtils = ImageUtils();
   final ToastUtils _toastUtils = ToastUtils();
@@ -70,29 +76,22 @@ class _SavedClipartScreenState extends State<SavedClipartScreen> {
     }
 
     imageprovider.insertInlineImage(cacheKey);
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    } else {
-      Navigator.of(context).pushReplacementNamed('/');
-    }
+    GetIt.instance<MainNavigation>().open(AppPage.create);
   }
 
   @override
   Widget build(BuildContext context) {
+    // New drawings and imports show up at once.
+    context.watch<InlineImageProvider>();
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
 
     return CommonScaffold(
-      index: 3,
       key: const Key(savedClipartScreen),
-      title: l10n.savedClipartTitle,
+      title: l10n.library,
+      bottom: widget.tabs,
       actions: [
         TextButton(
-          onPressed: () async {
-            bool success = await file.importClipart(context);
-            if (success) {
-              setState(() {});
-            }
-          },
+          onPressed: () => file.importClipart(context),
           child: Text(
             l10n.import,
             style: const TextStyle(color: drawerHeaderTitle),
@@ -108,7 +107,7 @@ class _SavedClipartScreenState extends State<SavedClipartScreen> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           child: Text(
-            l10n.create,
+            l10n.draw,
             style: const TextStyle(color: drawerHeaderTitle),
           ),
         ),

@@ -138,9 +138,8 @@ class _DrawBadgeState extends State<DrawBadge> {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
 
     return CommonScaffold(
-      index: 1,
       resizeToAvoidBottomInset: false,
-      title: l10n.appTitle,
+      title: l10n.drawClipart,
       body: LayoutBuilder(
         builder: (context, constraints) {
           double width = constraints.maxWidth;

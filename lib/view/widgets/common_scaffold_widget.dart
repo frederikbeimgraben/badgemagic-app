@@ -1,7 +1,6 @@
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
-import 'package:badgemagic/view/widgets/navigation_drawer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
@@ -11,15 +10,14 @@ class CommonScaffold extends StatelessWidget {
   final String title;
   final Widget body;
   final Key? scaffoldKey;
-  final int index;
   final List<Widget>? actions;
   final Widget? bottomNavigationBar;
   final bool resizeToAvoidBottomInset;
 
-  /// Shows a back button in place of the navigation drawer.
-  final bool showBackButton;
+  /// Shown below the title, for example tabs.
+  final PreferredSizeWidget? bottom;
 
-  /// Shown in place of the menu button.
+  /// Shown in place of the back button, which only pushed screens have.
   final Widget? leading;
 
   const CommonScaffold({
@@ -28,10 +26,9 @@ class CommonScaffold extends StatelessWidget {
     required this.title,
     this.scaffoldKey,
     this.actions,
-    required this.index,
     this.bottomNavigationBar,
     this.resizeToAvoidBottomInset = true,
-    this.showBackButton = false,
+    this.bottom,
     this.leading,
   });
 
@@ -43,21 +40,10 @@ class CommonScaffold extends StatelessWidget {
       backgroundColor: colorSurface,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       appBar: AppBar(
-        leading: Builder(builder: (context) {
-          if (leading != null) return leading!;
-          if (showBackButton) return const BackButton(color: colorOnPrimary);
-          return IconButton(
-            tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
-            onPressed: () {
-              Scaffold.of(context).openDrawer();
-            },
-            icon: const Icon(
-              Icons.menu,
-              color: colorOnPrimary,
-            ),
-          );
-        }),
+        leading: leading,
+        foregroundColor: colorOnPrimary,
         backgroundColor: colorPrimary,
+        surfaceTintColor: colorTransparent,
         title: Text(
           title,
           style: const TextStyle(color: colorOnPrimary),
@@ -106,8 +92,8 @@ class CommonScaffold extends StatelessWidget {
           ),
           if (actions != null) ...actions!,
         ],
+        bottom: bottom,
       ),
-      drawer: showBackButton ? null : BMDrawer(selectedIndex: index),
       body: SafeArea(
         top: false,
         child: body,

@@ -33,7 +33,6 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     return CommonScaffold(
       title: l10n.aboutUs,
-      index: 5,
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(8.0),

@@ -1,6 +1,7 @@
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:badgemagic/providers/main_navigation.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:get_it/get_it.dart';
 
@@ -10,5 +11,6 @@ void setupLocator() {
   getIt.registerLazySingleton<InlineImageProvider>(() => InlineImageProvider());
   getIt.registerLazySingleton<FontProvider>(() => FontProvider());
   getIt.registerLazySingleton<BadgeScanProvider>(() => BadgeScanProvider());
+  getIt.registerLazySingleton<MainNavigation>(() => MainNavigation());
   getIt.registerLazySingleton<LocalizationService>(() => LocalizationService());
 }

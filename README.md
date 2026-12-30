@@ -6,7 +6,7 @@
 
 **[Python Library to program via desktop](https://github.com/fossasia/led-name-badge-ls32)**
 
-**Magically Create Text and Draw Cliparts on LED Name Badges using Bluetooth**
+**Magically Create Text and Draw Emojis on LED Name Badges using Bluetooth**
 
 The Badge Magic app is a comprehensive LED badge management system that lets you create, customize, save, and transfer dynamic text and graphics to LED name badges via Bluetooth. The app features an intuitive interface with multiple creation modes, extensive animation options, and powerful customization tools.
 
@@ -15,7 +15,7 @@ The Badge Magic app is a comprehensive LED badge management system that lets you
 ### 🎨 **Multi-Mode Creation**
 - **Text Mode**: Create animated text with 22 different transition effects
 - **Draw Mode**: Freehand drawing with shape tools (square, rectangle, circle, triangle)
-- **Clipart Mode**: Import and use pre-made graphics
+- **Emojis**: Insert ready-made graphics or draw and import your own
 - **Animation Mode**: Advanced animations including Pacman, hearts, fireworks, and more
 
 ### 🎭 **Animation & Effects**
@@ -40,9 +40,9 @@ The Badge Magic app is a comprehensive LED badge management system that lets you
 
 ### 📱 **User Interface**
 - **4 Main Tabs**: Text, Motion, Effects, and Scenes
-- **Multi-language Support**: English, Hindi, and Italian
+- **Multi-language Support**: English, Hindi, Italian, Russian, and Bengali
 - **Settings Screen**: Bluetooth device management and scan preferences
-- **Navigation Drawer**: Easy access to all features
+- **Bottom Bar**: Create, Library (saved badges and your own emojis), and Settings
 
 ### 🔧 **Advanced Features**
 - **Bluetooth Alias Management**: Rename and manage connected devices
@@ -74,10 +74,10 @@ The project is based on the work of [Nilhcem](https://github.com/Nilhcem) and ha
 1. **Shape Tools**: Choose from freehand, square, rectangle, circle, or triangle
 2. **Grid Editing**: Draw pixel-perfect on the 11×44 LED grid
 3. **Undo/Redo**: Full drawing history support
-4. **Save as Clipart**: Store your drawings for reuse
+4. **Save**: Store your drawings under Library > My emojis for reuse
 
 ### Badge Management
-1. **Saved Badges**: Access your library of created badges
+1. **Library**: Access your library of created badges
 2. **Custom Slot Selection**: Select up to 8 badges for batch operations
 3. **Edit Mode**: Modify existing badges while preserving original text
 4. **Import/Export**: Share badges between devices
@@ -106,7 +106,7 @@ The project is based on the work of [Nilhcem](https://github.com/Nilhcem) and ha
 
 ## Permissions
 * **Bluetooth**: For connecting to and sending data to LED badges
-* **Storage**: For saving and loading badge designs and clipart
+* **Storage**: For saving and loading badge designs and emojis
 * **Location** (Android 11 and below): Required by Android for Bluetooth Low Energy device discovery. For more information, see the [Android documentation](https://source.android.com/docs/core/connect/bluetooth/ble)
 
 ## Privacy
@@ -157,7 +157,7 @@ The app features a modern, tabbed interface with four main sections:
 
 - **Home Screen**: Main creation interface with text input and animation controls
 - **Draw Badge Screen**: Pixel-perfect drawing with shape tools and undo/redo
-- **Saved Badges Screen**: Badge library with custom slot selection for batch operations
+- **Library**: Your own emojis, and a badge library with custom slot selection for batch operations
 - **Settings Screen**: Bluetooth device management and language preferences
 
 ## Reverse-Engineering Bluetooth LE Devices

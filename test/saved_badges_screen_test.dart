@@ -96,7 +96,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await settle(tester);
-    expect(find.text('Saved Badges'), findsOneWidget);
+    expect(find.text('Library'), findsOneWidget);
     expect(find.text('Send'), findsNWidgets(2));
     await close(tester);
   });

@@ -10,6 +10,8 @@ import '../../others/localization_service.dart';
 import '../../others/toast_utils.dart';
 import '../../providers/firmware_update_usb.dart';
 import '../../providers/firmware_update_ble.dart';
+import '../../providers/main_navigation.dart';
+import '../settings_screen.dart';
 
 class FirmwareUpdateDialog extends StatefulWidget {
   final String version;
@@ -59,7 +61,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
               const Icon(Icons.integration_instructions_outlined,
                   color: Colors.red),
               const SizedBox(width: 8),
-              Text(l10n.flashUsbConfirmationTitle),
+              Expanded(child: Text(l10n.flashUsbConfirmationTitle)),
             ],
           ),
           content: SingleChildScrollView(
@@ -177,7 +179,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
         children: [
           const Icon(Icons.usb, color: Colors.red),
           const SizedBox(width: 10),
-          Text(l10n.newFirmwareVersionFound),
+          Expanded(child: Text(l10n.newFirmwareVersionFound)),
         ],
       ),
       content: Column(
@@ -258,8 +260,15 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
               if (_dontRemindAgain) {
                 await _skipVersionPermanently(widget.version);
               }
-              Navigator.of(context).pop();
-              Navigator.pushNamed(context, '/settings');
+              if (!context.mounted) return;
+              final navigator = Navigator.of(context)..pop();
+              if (navigator.canPop()) {
+                // Another screen covers the bottom bar.
+                navigator.push(MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen()));
+              } else {
+                GetIt.instance<MainNavigation>().open(AppPage.settings);
+              }
             },
             child: Text(l10n.flashViaBLE),
           ),

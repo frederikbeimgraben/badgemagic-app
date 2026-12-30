@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -17,7 +18,7 @@ class WchUsbIspFlasher {
   static const String _apiLatestUrl =
       'https://api.github.com/repos/fossasia/badgemagic-firmware/releases/latest';
 
-  final l10n = GetIt.instance.get<LocalizationService>().l10n;
+  AppLocalizations get l10n => GetIt.instance.get<LocalizationService>().l10n;
 
   Future<Map<String, dynamic>?> checkForUpdates(HardwareVariant variant) async {
     try {

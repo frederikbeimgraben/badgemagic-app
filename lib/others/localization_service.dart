@@ -21,8 +21,8 @@ class LocalizationService {
     _l10n = await AppLocalizations.delegate.load(locale);
   }
 
-  Future<void> updateLocale(Locale locale) async {
-    _l10n = await AppLocalizations.delegate.load(locale);
+  void updateLocale(Locale locale) {
+    _l10n = lookupAppLocalizations(locale);
   }
 
   Future<File> _getLocaleFile() async {
@@ -35,9 +35,8 @@ class LocalizationService {
       final file = await _getLocaleFile();
       if (await file.exists()) {
         final code = (await file.readAsString()).trim();
-        if (code.isNotEmpty) {
-          return Locale(code);
-        }
+        final locale = Locale(code);
+        if (AppLocalizations.delegate.isSupported(locale)) return locale;
       }
     } catch (_) {}
     return null;
