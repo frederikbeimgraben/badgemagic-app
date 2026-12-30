@@ -24,10 +24,11 @@ Future<String?> showSaveClipartNameDialog(BuildContext context) {
           width: 300,
           child: TextField(
             controller: controller,
-            decoration: const InputDecoration(
-              hintText: 'Enter clipart name',
+            decoration: InputDecoration(
+              hintText: l10n.emojiName,
               isDense: true,
-              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             ),
             autofocus: true,
           ),

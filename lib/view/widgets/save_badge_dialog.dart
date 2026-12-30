@@ -5,6 +5,7 @@ import 'package:badgemagic/badge_effect/marquee_effect.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:badgemagic/providers/main_navigation.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
@@ -117,8 +118,9 @@ class _SaveBadgeDialogState extends State<SaveBadgeDialog> {
     if (existing == null) {
       Navigator.of(context).pop();
     } else {
-      Navigator.of(context, rootNavigator: true)
-          .pushNamedAndRemoveUntil('/savedBadge', (route) => false);
+      GetIt.instance<MainNavigation>()
+          .open(AppPage.library, libraryTab: LibraryTab.badges);
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 

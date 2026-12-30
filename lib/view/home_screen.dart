@@ -12,6 +12,7 @@ import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/badge_effect/invert_led_effect.dart';
 import 'package:badgemagic/badge_effect/marquee_effect.dart';
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/main.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart'
@@ -118,7 +119,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
   late final InlineImageProvider _editorImages;
   late final TextEditingController inlineImageController;
 
-  final l10n = GetIt.instance.get<LocalizationService>().l10n;
+  /// Read anew each time, because the editor outlives a change of language.
+  AppLocalizations get l10n => GetIt.instance.get<LocalizationService>().l10n;
 
   final Converters _converters = Converters();
   final GlobalKey _textFieldKey = GlobalKey();
@@ -524,7 +526,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
         canPop: !_isSaving.value && !_hasUnsavedChanges,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) {
-            _confirmLeavingEditor();
+            // Another page of the bottom bar may have refused to close.
+            if (_hasUnsavedChanges) _confirmLeavingEditor();
           } else if (widget.savedBadgeFilename != null) {
             _fontProvider.applyBadgeStyle(_outerBadgeStyle);
           }
@@ -542,16 +545,14 @@ class _BadgeEditorState extends State<_BadgeEditor>
         return DefaultTabController(
           length: 4,
           child: CommonScaffold(
-            index: 0,
             title: l10n.appTitle,
-            showBackButton: widget.savedBadgeFilename != null,
             scaffoldKey: const Key(homeScreenTitleKey),
             body: SafeArea(
               child: LayoutBuilder(
                 builder: (context, layoutConstraints) {
                   final bool isPhone = layoutConstraints.maxWidth < 600;
                   final bool isHeightConstrained =
-                      layoutConstraints.maxHeight < 650;
+                      layoutConstraints.maxHeight < 560;
 
                   final badgePreview = Center(
                     child: ConstrainedBox(

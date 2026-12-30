@@ -4,7 +4,9 @@ import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/main.dart';
+import 'package:badgemagic/view/widgets/app_links.dart';
 import 'package:badgemagic/view/widgets/badge_picker.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/theme/app_radius.dart';
@@ -50,7 +52,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   bool _initialized = false;
   final FirmwareUpdateService _updateService = FirmwareUpdateService();
   bool _isUsbTransferEnabled = false;
-  final l10n = GetIt.instance.get<LocalizationService>().l10n;
+  AppLocalizations get l10n => GetIt.instance.get<LocalizationService>().l10n;
   bool _isSecureConnectionEnabled = false;
   double _flashProgress = 0.0;
   bool _foregroundTaskInitialized = false;
@@ -394,7 +396,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final l10n = AppLocalizations.of(context)!;
 
     return Consumer<BadgeScanProvider>(
       builder: (context, provider, child) {
@@ -414,7 +416,6 @@ class SettingsScreenState extends State<SettingsScreen> {
         }
 
         return CommonScaffold(
-          index: 4,
           title: l10n.settings,
           body: Padding(
             padding: const EdgeInsets.all(16.0),
@@ -835,6 +836,10 @@ class SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 12),
+                const AppLinks(),
               ],
             ),
           ),

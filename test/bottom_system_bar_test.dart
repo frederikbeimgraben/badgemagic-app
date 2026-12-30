@@ -8,13 +8,14 @@ import 'package:badgemagic/view/about_us_screen.dart';
 import 'package:badgemagic/view/draw_badge_screen.dart';
 import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/saved_clipart_screen.dart';
-import 'package:badgemagic/view/widgets/navigation_drawer.dart';
+import 'package:badgemagic/view/settings_screen.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const double _systemBarHeight = 48;
 const Size _screenSize = Size(360, 780);
@@ -24,6 +25,7 @@ void main() {
   late InlineImageProvider images;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     setupLocator();
     await GetIt.instance<LocalizationService>().init(const Locale('en'));
     images = GetIt.instance<InlineImageProvider>();
@@ -128,11 +130,14 @@ void main() {
         lessThanOrEqualTo(_visibleBottom));
   });
 
-  testWidgets('Last drawer entry scrolls above the system navigation bar',
+  testWidgets('Last settings entry scrolls above the system navigation bar',
       (tester) async {
-    await pumpScreen(tester, const Scaffold(body: BMDrawer(selectedIndex: 0)));
-    await tester.drag(find.byType(ListView), const Offset(0, -3000));
-    await tester.pump(const Duration(seconds: 1));
+    await pumpScreen(tester, const SettingsScreen());
+    // The list learns its full length only while it scrolls.
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pump(const Duration(seconds: 1));
+    }
 
     expect(tester.getRect(find.byType(ListTile).last).bottom,
         lessThanOrEqualTo(_visibleBottom));

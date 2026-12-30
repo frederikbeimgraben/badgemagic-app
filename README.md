@@ -42,7 +42,7 @@ The Badge Magic app is a comprehensive LED badge management system that lets you
 - **4 Main Tabs**: Text, Motion, Effects, and Scenes
 - **Multi-language Support**: English, Hindi, and Italian
 - **Settings Screen**: Bluetooth device management and scan preferences
-- **Navigation Drawer**: Easy access to all features
+- **Bottom Bar**: Create, Library (saved badges and your own emojis), and Settings
 
 ### 🔧 **Advanced Features**
 - **Bluetooth Alias Management**: Rename and manage connected devices

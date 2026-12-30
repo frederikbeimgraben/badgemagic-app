@@ -130,11 +130,7 @@ void main() async {
       await tester.tap(textTabText);
       await tester.pumpAndSettle();
 
-      ScaffoldState state = tester.firstState(find.byType(Scaffold));
-      state.openDrawer();
-      await tester.pumpAndSettle();
-      final savedBadgesText = find.text('Saved Badges');
-      await tester.tap(savedBadgesText);
+      await tester.tap(find.text('Library'));
       await pumpUntilFound(tester, savedBadgeScreenTitle);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -151,11 +147,9 @@ void main() async {
       await tester.pumpAndSettle();
       await binding.takeScreenshot('6_saved_badges_clicked');
 
-      state = tester.firstState(find.byType(Scaffold));
-      state.openDrawer();
+      await tester.tap(find.text('My emojis'));
       await tester.pumpAndSettle();
-      final drawBadgeText = find.text('Draw Clipart');
-      await tester.tap(drawBadgeText);
+      await tester.tap(find.text('Draw'));
       await pumpUntilFound(tester, drawBadgeScreenTitle);
 
       final badgeFinder = find.byWidgetPredicate(

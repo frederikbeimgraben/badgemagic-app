@@ -30,7 +30,7 @@ class SendTargetLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final l10n = AppLocalizations.of(context)!;
     final settings = context.watch<BadgeScanProvider>();
     return Row(
       children: [

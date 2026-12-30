@@ -9,6 +9,7 @@ import 'package:badgemagic/view/qr_scan_screen.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:badgemagic/providers/main_navigation.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/view/widgets/badge_action_buttons.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
@@ -23,7 +24,10 @@ import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 
 class SaveBadgeScreen extends StatefulWidget {
-  const SaveBadgeScreen({super.key});
+  /// The tabs of the Library, which this screen is a part of.
+  final PreferredSizeWidget? tabs;
+
+  const SaveBadgeScreen({super.key, this.tabs});
 
   @override
   State<SaveBadgeScreen> createState() => _SaveBadgeScreenState();
@@ -163,9 +167,14 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
       ],
       child: Consumer2<BadgeSlotProvider, InlineImageProvider>(
         builder: (context, slots, images, _) => PopScope(
-          canPop: slots.selectedBadges.isEmpty,
+          canPop: slots.selectedBadges.isEmpty && widget.tabs == null,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) slots.clearSelections();
+            if (didPop) return;
+            if (slots.selectedBadges.isNotEmpty) {
+              slots.clearSelections();
+            } else {
+              GetIt.instance<MainNavigation>().open(AppPage.create);
+            }
           },
           child: _buildScreen(context, slots, images),
         ),
@@ -180,8 +189,8 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
     final isSelecting = selected > 0;
     return CommonScaffold(
       key: const Key(savedBadgeScreen),
-      title: isSelecting ? l10n.badgesSelected(selected) : l10n.savedBadges,
-      index: 2,
+      title: isSelecting ? l10n.badgesSelected(selected) : l10n.library,
+      bottom: widget.tabs,
       leading: isSelecting
           ? CloseButton(
               color: drawerHeaderTitle, onPressed: slots.clearSelections)

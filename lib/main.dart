@@ -11,10 +11,7 @@ import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/about_us_screen.dart';
 import 'package:badgemagic/view/draw_badge_screen.dart';
-import 'package:badgemagic/view/home_screen.dart';
-import 'package:badgemagic/view/save_badge_screen.dart';
-import 'package:badgemagic/view/saved_clipart_screen.dart';
-import 'package:badgemagic/view/settings_screen.dart';
+import 'package:badgemagic/view/main_screen.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -36,9 +33,9 @@ Future<void> main() async {
   appLocale.value = const Locale('en');
   await localizationService.init(appLocale.value ?? const Locale('en'));
   if (saved != null && saved.languageCode != 'en') {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       appLocale.value = saved;
-      await localizationService.updateLocale(saved);
+      localizationService.updateLocale(saved);
     });
   }
 
@@ -154,12 +151,9 @@ class MyApp extends StatelessWidget {
               ],
               initialRoute: '/',
               routes: {
-                '/': (context) => const HomeScreen(),
+                '/': (context) => const MainScreen(),
                 '/drawBadge': (context) => const DrawBadge(),
-                '/savedBadge': (context) => const SaveBadgeScreen(),
-                '/savedClipart': (context) => const SavedClipartScreen(),
                 '/aboutUs': (context) => const AboutUsScreen(),
-                '/settings': (context) => const SettingsScreen(),
               },
             );
           },

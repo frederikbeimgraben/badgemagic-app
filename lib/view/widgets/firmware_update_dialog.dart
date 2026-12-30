@@ -10,6 +10,7 @@ import '../../others/localization_service.dart';
 import '../../others/toast_utils.dart';
 import '../../providers/firmware_update_usb.dart';
 import '../../providers/firmware_update_ble.dart';
+import '../../providers/main_navigation.dart';
 
 class FirmwareUpdateDialog extends StatefulWidget {
   final String version;
@@ -258,8 +259,9 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
               if (_dontRemindAgain) {
                 await _skipVersionPermanently(widget.version);
               }
+              if (!context.mounted) return;
               Navigator.of(context).pop();
-              Navigator.pushNamed(context, '/settings');
+              GetIt.instance<MainNavigation>().open(AppPage.settings);
             },
             child: Text(l10n.flashViaBLE),
           ),
