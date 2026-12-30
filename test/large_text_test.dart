@@ -43,9 +43,12 @@ void main() {
   setUpApp();
   setUpAll(_loadRoboto);
 
-  for (final isConnected in [false, true]) {
+  for (final (size, isConnected) in [
+    for (final size in const [Size(360, 740), Size(412, 915), Size(480, 1000)])
+      for (final isConnected in [false, true]) (size, isConnected)
+  ]) {
     testWidgets(
-        'all pages fit in Russian at double size (connected: $isConnected)',
+        'all pages fit in Russian at double size ($size, connected: $isConnected)',
         (tester) async {
       File('${documents.path}/Name tag.json').writeAsStringSync(savedBadge);
       File('${documents.path}/data_star_1.json')
@@ -61,7 +64,7 @@ void main() {
         'hasOtaFirmware': true
       });
       await pumpMain(tester);
-      tester.view.physicalSize = const Size(360, 740);
+      tester.view.physicalSize = size;
       await GetIt.instance<LocalizationService>().init(const Locale('ru'));
       appLocale.value = const Locale('ru');
       if (isConnected) {
@@ -73,6 +76,8 @@ void main() {
       }
       await settle(tester);
       expect(find.text('Библиотека'), findsOneWidget);
+      expect(tester.getSize(find.byType(TabBarView)).height,
+          greaterThanOrEqualTo(200));
 
       // Anything that does not fit fails the test.
       final pages = GetIt.instance<MainNavigation>();

@@ -177,10 +177,26 @@ void main() {
     });
 
     test('text in the animation mode stays as it is', () {
-      final text =
-          Message(text: ['00386CC6C6FEC6C6C6C600'], mode: Mode.animation);
+      // As wide as one frame.
+      final text = Message(
+          text: List.filled(6, '00386CC6C6FEC6C6C6C600'), mode: Mode.animation);
       expect(messageForBadge(text, frameWidth: openFirmwareFrameWidth),
           same(text));
+    });
+
+    test('frames survive being saved', () {
+      final saved =
+          framesToMessage(snake, Speed.two, frameWidth: manufacturerFrameWidth);
+      final open = messageForBadge(Message.fromJson(saved.toJson()),
+          frameWidth: openFirmwareFrameWidth);
+      expect(open.toJson(), framesToMessage(snake, Speed.two).toJson());
+    });
+
+    test('an empty message does not end a transfer to several badges', () {
+      final empty = Message(
+          text: [], mode: Mode.animation, frameWidth: manufacturerFrameWidth);
+      expect(messageForBadge(empty, frameWidth: openFirmwareFrameWidth),
+          same(empty));
     });
 
     test('modes that no firmware knows are sent as frames', () {

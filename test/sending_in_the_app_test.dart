@@ -204,6 +204,46 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('quick changes of the text do not mix on the badge',
+      (tester) async {
+    await open(tester);
+    await tapAndWait(tester, find.text('Send to badge'));
+    final before = ble.transfers.single.length;
+    Future<void> update(String text) => editor(tester).sendDirectLegacyUpdate(
+          text: text,
+          badgeData: BadgeMessageProvider(),
+          flash: false,
+          marquee: false,
+          invert: false,
+          speed: 1,
+        );
+    await tester.runAsync(() => Future.wait([
+          for (final text in ['First', 'Skipped', 'Last']) update(text),
+        ]));
+    final written = String.fromCharCodes(ble.transfers.single.skip(before));
+    // Each update starts with "wang". The second one was already outdated.
+    final starts = 'wang'.allMatches(written).map((m) => m.start).toList();
+    expect(starts, hasLength(2));
+    expect(starts.last, greaterThan(64));
+    expect(starts.last % 16, 0);
+    await close(tester);
+  });
+
+  testWidgets('a send without a message keeps the badge connected',
+      (tester) async {
+    await open(tester);
+    await tapAndWait(tester, find.text('Send to badge'));
+    images.getController().text = '';
+    await settle(tester);
+    await tester.tap(find.text('Send to badge'));
+    await settle(tester);
+    expect(ble.isConnected, isTrue);
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(find.byTooltip('Disconnect'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('an emoji from the library does not lose text behind a scene',
       (tester) async {
     await open(tester);

@@ -49,6 +49,7 @@ Message framesToMessage(
     speed: speed,
     flash: flash,
     marquee: marquee,
+    frameWidth: frameWidth,
   );
 }
 
@@ -72,9 +73,7 @@ List<List<List<bool>>> _fillLastBlock(
 Message messageForBadge(Message message, {required int frameWidth}) {
   final frames = message.mode.index > Mode.laser.index
       ? badgeFrames(_sceneOf(message.mode))
-      : message.mode == Mode.animation && frameWidth != manufacturerFrameWidth
-          ? _storedFrames(message)
-          : null;
+      : _storedFrames(message, frameWidth);
   if (frames == null) return message;
   return framesToMessage(frames, message.speed,
       frameWidth: frameWidth, flash: message.flash, marquee: message.marquee);
@@ -87,13 +86,21 @@ BadgeAnimation _sceneOf(Mode mode) {
   return CycleAnimation();
 }
 
-/// The frames of a stored message, or null if it is not divided into frames.
-List<List<List<bool>>>? _storedFrames(Message message) {
+/// The frames of a stored message, or null if they already fit or there are
+/// none.
+List<List<List<bool>>>? _storedFrames(Message message, int frameWidth) {
+  final int? stored = message.frameWidth;
+  if (stored == null ||
+      stored == frameWidth ||
+      stored < animationBadgeWidth ||
+      message.text.join().isEmpty) {
+    return null;
+  }
   final strip = hexStringToBool(message.text.join());
-  final width = strip.first.length;
-  if (width == 0 || width % manufacturerFrameWidth != 0) return null;
   return [
-    for (int start = 0; start < width; start += manufacturerFrameWidth)
+    for (int start = 0;
+        start + animationBadgeWidth <= strip.first.length;
+        start += stored)
       [
         for (final row in strip) row.sublist(start, start + animationBadgeWidth)
       ],

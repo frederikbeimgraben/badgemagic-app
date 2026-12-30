@@ -71,6 +71,7 @@ class SettingsScreenState extends State<SettingsScreen> {
   /// Kept while other pages are open, unlike this screen.
   final _flash = GetIt.instance<FirmwareFlashState>();
   Map<String, dynamic>? get _availableUpdate => _flash.availableUpdate;
+  final _updateKey = GlobalKey();
   bool viaUSB = true;
   bool viaBLE = true;
 
@@ -82,6 +83,13 @@ class SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _flash.addListener(_rebuild);
+    if (_flash.showUpdate) {
+      _flash.showUpdate = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final update = _updateKey.currentContext;
+        if (update != null) Scrollable.ensureVisible(update, alignment: 0.5);
+      });
+    }
     _setOrientation();
     _loadSecureConnectionSetting();
     _loadUsbSetting();
@@ -97,9 +105,10 @@ class SettingsScreenState extends State<SettingsScreen> {
   void _setUpdateMethods() {
     final update = _availableUpdate;
     viaUSB = (Platform.isAndroid || Platform.isLinux) &&
-        update?['hasUsbFirmware'] == true;
+        (_developerMode || update?['hasUsbFirmware'] == true);
     // COMMENT THIS LINE TO TEST HARDCODED FIRMWARE ^._.^
-    viaBLE = _testerBleMode || update?['hasOtaFirmware'] == true;
+    viaBLE =
+        _developerMode || _testerBleMode || update?['hasOtaFirmware'] == true;
   }
 
   void _initForegroundTask() {
@@ -238,11 +247,11 @@ class SettingsScreenState extends State<SettingsScreen> {
     final updateInfo =
         await _flasher.checkForUpdates(_selectedHardwareVariant!);
 
+    _flash.setAvailableUpdate(updateInfo);
     if (mounted) {
       setState(() {
         _isCheckingUpdate = false;
         if (updateInfo != null) {
-          _flash.setAvailableUpdate(updateInfo);
           _setUpdateMethods();
         } else {
           _updateStatusMessage = l10n.alreadyUpdatedStatusMessage;
@@ -351,8 +360,11 @@ class SettingsScreenState extends State<SettingsScreen> {
             firmwareData: firmwareData, onProgress: onProgress);
       }
       _flash.setAvailableUpdate(null);
+      ToastUtils().showToast(l10n.firmwareUpdateSuccessShort);
     } catch (e) {
       logger.e('Flash USB error: $e');
+      ToastUtils().showErrorToast(
+          e is FirmwareFlashException ? e.message : l10n.flashFailed);
     } finally {
       _flash.finish();
     }
@@ -394,418 +406,434 @@ class SettingsScreenState extends State<SettingsScreen> {
           title: l10n.settings,
           body: Padding(
             padding: const EdgeInsets.all(16.0),
-            child: ListView(
-              children: [
-                Text(
-                  l10n.language,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: Localizations.localeOf(context).languageCode,
-                  items: [
-                    DropdownMenuItem(value: 'en', child: Text(l10n.english)),
-                    DropdownMenuItem(value: 'hi', child: Text(l10n.hindi)),
-                    DropdownMenuItem(value: 'it', child: Text(l10n.italian)),
-                    DropdownMenuItem(value: 'ru', child: Text(l10n.russian)),
-                    DropdownMenuItem(value: 'bn', child: Text(l10n.bengali)),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => selectedLanguage = value);
-                      final newLocale = Locale(value);
-                      appLocale.value = newLocale;
-                      GetIt.instance
-                          .get<LocalizationService>()
-                          .saveLocale(newLocale);
-                    }
-                  },
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(l10n.appFeaturesTitle,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                buildSwitchCard(
-                  title: l10n.requestPinBeforeSending,
-                  subtitle: l10n.secureConnectionDescription,
-                  icon: Icons.lock_outline,
-                  value: _isSecureConnectionEnabled,
-                  onChanged: (bool value) {
-                    setState(() {
-                      _isSecureConnectionEnabled = value;
-                    });
-                    _saveSecureConnectionSetting(value);
-                  },
-                ),
-                const SizedBox(height: 8),
-                buildSwitchCard(
-                  title: l10n.enableBadheStreaming,
-                  subtitle: l10n.enableBadheStreamingWarning,
-                  icon: Icons.sensors,
-                  activeColor: colorAccent,
-                  value: _isStreamingEnabled,
-                  onChanged: (bool value) {
-                    setState(() {
-                      _isStreamingEnabled = value;
-                    });
-                    provider.setStreamingEnabled(value);
-                  },
-                ),
-                const SizedBox(height: 8),
-                buildSwitchCard(
-                  title: l10n.enableUsbTransfers,
-                  subtitle: l10n.usbTransferDescription,
-                  icon: Icons.usb,
-                  activeColor: colorAccent,
-                  value: _isUsbTransferEnabled,
-                  onChanged: (bool value) {
-                    setState(() {
-                      _isUsbTransferEnabled = value;
-                    });
-                    _saveUsbSetting(value);
-                    final usbProvider = context.read<UsbTransferProvider>();
-                    if (value) {
-                      usbProvider.startUsbMonitoring();
-                    } else {
-                      usbProvider.stopUsbMonitoring();
-                    }
-                  },
-                ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.badgeScanMode,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                ListTile(
-                  title: Text(l10n.connectToAnyBadge),
-                  leading: Radio<BadgeScanMode>(
-                    value: BadgeScanMode.any,
-                    groupValue: _scanMode,
-                    activeColor: colorPrimary,
-                    onChanged: (value) => _setScanMode(provider, value!),
-                  ),
-                  onTap: () => _setScanMode(provider, BadgeScanMode.any),
-                ),
-                ListTile(
-                  title: Text(l10n.connectToBadgesWithNames),
-                  leading: Radio<BadgeScanMode>(
-                    value: BadgeScanMode.specific,
-                    groupValue: _scanMode,
-                    activeColor: colorPrimary,
-                    onChanged: (value) => _setScanMode(provider, value!),
-                  ),
-                  onTap: () => _setScanMode(provider, BadgeScanMode.specific),
-                ),
-                if (_scanMode == BadgeScanMode.specific) ...[
-                  if (_controllers.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Wrap(
-                            children: [
-                              TextButton(
-                                onPressed: () => setState(
-                                    () => _selectedNames.addAll(_controllers)),
-                                child: Text(l10n.selectAll),
-                              ),
-                              TextButton(
-                                onPressed: () => setState(_selectedNames.clear),
-                                child: Text(l10n.clearAll),
-                              ),
-                            ],
-                          ),
-                          if (_selectedNames.isNotEmpty)
-                            ElevatedButton.icon(
-                              onPressed: () => _removeSelectedNames(provider),
-                              icon: const Icon(Icons.delete, size: 18),
-                              label: Text(l10n.removeWithCount(
-                                  _selectedNames.length.toString())),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colorError,
-                                foregroundColor: colorOnPrimary,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 8),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ..._controllers.map((controller) {
-                    final isSelected = _selectedNames.contains(controller);
-
-                    return Container(
-                      key: ObjectKey(controller),
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color:
-                              isSelected ? colorPrimary : Colors.grey.shade300,
-                          width: isSelected ? 2 : 1,
-                        ),
-                        borderRadius: BorderRadius.circular(AppRadius.medium),
-                        color: isSelected
-                            ? colorSelectedSurface
-                            : colorTransparent,
-                      ),
-                      child: Row(
-                        children: [
-                          Checkbox(
-                            value: isSelected,
-                            onChanged: (selected) => setState(() => selected!
-                                ? _selectedNames.add(controller)
-                                : _selectedNames.remove(controller)),
-                            activeColor: colorPrimary,
-                          ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 12),
-                              child: TextField(
-                                controller: controller,
-                                decoration: InputDecoration(
-                                  hintText: l10n.badgeNameHint,
-                                  border: InputBorder.none,
-                                  contentPadding:
-                                      const EdgeInsets.symmetric(vertical: 12),
-                                ),
-                                onChanged: (_) => _saveBadgeNames(provider),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                  TextButton.icon(
-                    onPressed: () => setState(() {
-                      _controllers.add(TextEditingController());
-                    }),
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.addMore),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.firmwareUpdate,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                buildSwitchCard(
-                  title: l10n.developerMode,
-                  subtitle: l10n.developerModeDescription,
-                  icon: Icons.developer_mode,
-                  activeColor: Colors.red,
-                  value: _developerMode,
-                  onChanged: (bool value) {
-                    setState(() {
-                      _developerMode = value;
-                      if (value) {
-                        viaUSB = Platform.isAndroid || Platform.isLinux;
-                        viaBLE = true;
-                      } else {
-                        _setUpdateMethods();
-                      }
-                    });
-                    _saveDeveloperMode(value);
-                    ToastUtils().showToast(
-                      value ? l10n.developerModeOn : l10n.developerModeOff,
-                    );
-                  },
-                ),
-                const SizedBox(height: 8),
-                if (_developerMode) ...[
-                  DropdownButtonFormField<HardwareVariant>(
-                    initialValue: _selectedHardwareVariant,
-                    isExpanded: true,
-                    hint: Text(l10n.selectBadgeModel),
-                    items: HardwareVariant.values.map((v) {
-                      return DropdownMenuItem(value: v, child: Text(v.label));
-                    }).toList(),
-                    onChanged: _flash.isFlashing
-                        ? null
-                        : (value) {
-                            if (value == null) return;
-                            _saveHardwareVariant(value);
-                            setState(() {
-                              _selectedHardwareVariant = value;
-                              _updateStatusMessage = null;
-                            });
-                            _flash.setAvailableUpdate(null);
-                          },
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // ^._.^
-                  buildSwitchCard(
-                    title: l10n.testBleFirmwareUpdate,
-                    subtitle: l10n.testBleFirmwareDescription,
-                    icon: Icons.bug_report_outlined,
-                    activeColor: Colors.red,
-                    value: _testerBleMode,
-                    onChanged: (bool value) {
-                      setState(() {
-                        _testerBleMode = value;
-                        viaBLE = value;
-                      });
-                      _saveTesterBleMode(value);
-                    },
-                  ),
-
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: ElevatedButton.icon(
-                      onPressed: _isCheckingUpdate || _flash.isFlashing
-                          ? null
-                          : _handleManualUpdateCheck,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: indicatorColor,
-                        elevation: 0,
-                      ),
-                      icon: _isCheckingUpdate
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.red),
-                            )
-                          : const Icon(Icons.refresh),
-                      label: Text(l10n.checkFirmwareUpdateButton),
-                    ),
-                  ),
-                  if (_updateStatusMessage != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _updateStatusMessage!,
-                      style:
-                          TextStyle(color: Colors.grey.shade700, fontSize: 14),
-                    ),
-                  ],
-                  if (_availableUpdate != null) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        border: Border.all(color: Colors.red.shade200),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.new_releases_sharp,
-                                  color: Colors.red),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  l10n.newFirmwareVersionFound,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.red,
-                                      fontSize: 15),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(l10n.versionLabel(_availableUpdate!['version']),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          Text(l10n.releasedLabel(_availableUpdate!['date']),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          if (_flash.isFlashing) ...[
-                            const SizedBox(height: 12),
-                            LinearProgressIndicator(
-                              value: _flash.progress,
-                              color: Colors.red,
-                              backgroundColor: Colors.red.shade100,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _flash.status,
-                              style: TextStyle(
-                                  fontSize: 12, color: Colors.grey.shade700),
-                            ),
-                          ] else ...[
-                            const SizedBox(height: 12),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 8,
-                              children: [
-                                if (viaUSB)
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.red,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    icon: const Icon(Icons.usb, size: 18),
-                                    onPressed: _handleStartUsbFirmwareUpdate,
-                                    label: Text(l10n.flashViaUsb),
-                                  ),
-                                if (viaBLE)
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.red,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    icon: const Icon(Icons.flash_on, size: 18),
-                                    onPressed: _handleStartFirmwareUpdate,
-                                    label: Text(l10n.flashViaBLE),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 12),
-                Row(
+            // Not a ListView, which would not know where the update is.
+            child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(l10n.checkUpdateStartup)),
-                    Checkbox(
-                      activeColor: colorPrimary,
-                      value: autoCheck,
-                      onChanged: (value) async {
-                        if (value == null) return;
-                        setState(() => autoCheck = value);
-                        await prefs.setBool('auto_check_updates', value);
+                    Text(
+                      l10n.language,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue:
+                          Localizations.localeOf(context).languageCode,
+                      items: [
+                        DropdownMenuItem(
+                            value: 'en', child: Text(l10n.english)),
+                        DropdownMenuItem(value: 'hi', child: Text(l10n.hindi)),
+                        DropdownMenuItem(
+                            value: 'it', child: Text(l10n.italian)),
+                        DropdownMenuItem(
+                            value: 'ru', child: Text(l10n.russian)),
+                        DropdownMenuItem(
+                            value: 'bn', child: Text(l10n.bengali)),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => selectedLanguage = value);
+                          final newLocale = Locale(value);
+                          appLocale.value = newLocale;
+                          GetIt.instance
+                              .get<LocalizationService>()
+                              .saveLocale(newLocale);
+                        }
+                      },
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(l10n.appFeaturesTitle,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    buildSwitchCard(
+                      title: l10n.requestPinBeforeSending,
+                      subtitle: l10n.secureConnectionDescription,
+                      icon: Icons.lock_outline,
+                      value: _isSecureConnectionEnabled,
+                      onChanged: (bool value) {
+                        setState(() {
+                          _isSecureConnectionEnabled = value;
+                        });
+                        _saveSecureConnectionSetting(value);
                       },
                     ),
+                    const SizedBox(height: 8),
+                    buildSwitchCard(
+                      title: l10n.enableBadheStreaming,
+                      subtitle: l10n.enableBadheStreamingWarning,
+                      icon: Icons.sensors,
+                      activeColor: colorAccent,
+                      value: _isStreamingEnabled,
+                      onChanged: (bool value) {
+                        setState(() {
+                          _isStreamingEnabled = value;
+                        });
+                        provider.setStreamingEnabled(value);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    buildSwitchCard(
+                      title: l10n.enableUsbTransfers,
+                      subtitle: l10n.usbTransferDescription,
+                      icon: Icons.usb,
+                      activeColor: colorAccent,
+                      value: _isUsbTransferEnabled,
+                      onChanged: (bool value) {
+                        setState(() {
+                          _isUsbTransferEnabled = value;
+                        });
+                        _saveUsbSetting(value);
+                        final usbProvider = context.read<UsbTransferProvider>();
+                        if (value) {
+                          usbProvider.startUsbMonitoring();
+                        } else {
+                          usbProvider.stopUsbMonitoring();
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.badgeScanMode,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    ListTile(
+                      title: Text(l10n.connectToAnyBadge),
+                      leading: Radio<BadgeScanMode>(
+                        value: BadgeScanMode.any,
+                        groupValue: _scanMode,
+                        activeColor: colorPrimary,
+                        onChanged: (value) => _setScanMode(provider, value!),
+                      ),
+                      onTap: () => _setScanMode(provider, BadgeScanMode.any),
+                    ),
+                    ListTile(
+                      title: Text(l10n.connectToBadgesWithNames),
+                      leading: Radio<BadgeScanMode>(
+                        value: BadgeScanMode.specific,
+                        groupValue: _scanMode,
+                        activeColor: colorPrimary,
+                        onChanged: (value) => _setScanMode(provider, value!),
+                      ),
+                      onTap: () =>
+                          _setScanMode(provider, BadgeScanMode.specific),
+                    ),
+                    if (_scanMode == BadgeScanMode.specific) ...[
+                      if (_controllers.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Wrap(
+                                children: [
+                                  TextButton(
+                                    onPressed: () => setState(() =>
+                                        _selectedNames.addAll(_controllers)),
+                                    child: Text(l10n.selectAll),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        setState(_selectedNames.clear),
+                                    child: Text(l10n.clearAll),
+                                  ),
+                                ],
+                              ),
+                              if (_selectedNames.isNotEmpty)
+                                ElevatedButton.icon(
+                                  onPressed: () =>
+                                      _removeSelectedNames(provider),
+                                  icon: const Icon(Icons.delete, size: 18),
+                                  label: Text(l10n.removeWithCount(
+                                      _selectedNames.length.toString())),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: colorError,
+                                    foregroundColor: colorOnPrimary,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 8),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ..._controllers.map((controller) {
+                        final isSelected = _selectedNames.contains(controller);
+
+                        return Container(
+                          key: ObjectKey(controller),
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: isSelected
+                                  ? colorPrimary
+                                  : Colors.grey.shade300,
+                              width: isSelected ? 2 : 1,
+                            ),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.medium),
+                            color: isSelected
+                                ? colorSelectedSurface
+                                : colorTransparent,
+                          ),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                value: isSelected,
+                                onChanged: (selected) => setState(() =>
+                                    selected!
+                                        ? _selectedNames.add(controller)
+                                        : _selectedNames.remove(controller)),
+                                activeColor: colorPrimary,
+                              ),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: TextField(
+                                    controller: controller,
+                                    decoration: InputDecoration(
+                                      hintText: l10n.badgeNameHint,
+                                      border: InputBorder.none,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              vertical: 12),
+                                    ),
+                                    onChanged: (_) => _saveBadgeNames(provider),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      TextButton.icon(
+                        onPressed: () => setState(() {
+                          _controllers.add(TextEditingController());
+                        }),
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.addMore),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.firmwareUpdate,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    buildSwitchCard(
+                      title: l10n.developerMode,
+                      subtitle: l10n.developerModeDescription,
+                      icon: Icons.developer_mode,
+                      activeColor: Colors.red,
+                      value: _developerMode,
+                      onChanged: (bool value) {
+                        setState(() {
+                          _developerMode = value;
+                          _setUpdateMethods();
+                        });
+                        _saveDeveloperMode(value);
+                        ToastUtils().showToast(
+                          value ? l10n.developerModeOn : l10n.developerModeOff,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    if (_developerMode) ...[
+                      DropdownButtonFormField<HardwareVariant>(
+                        initialValue: _selectedHardwareVariant,
+                        isExpanded: true,
+                        hint: Text(l10n.selectBadgeModel),
+                        items: HardwareVariant.values.map((v) {
+                          return DropdownMenuItem(
+                              value: v, child: Text(v.label));
+                        }).toList(),
+                        onChanged: _flash.isFlashing
+                            ? null
+                            : (value) {
+                                if (value == null) return;
+                                _saveHardwareVariant(value);
+                                setState(() {
+                                  _selectedHardwareVariant = value;
+                                  _updateStatusMessage = null;
+                                });
+                                _flash.setAvailableUpdate(null);
+                              },
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      // ^._.^
+                      buildSwitchCard(
+                        title: l10n.testBleFirmwareUpdate,
+                        subtitle: l10n.testBleFirmwareDescription,
+                        icon: Icons.bug_report_outlined,
+                        activeColor: Colors.red,
+                        value: _testerBleMode,
+                        onChanged: (bool value) {
+                          setState(() {
+                            _testerBleMode = value;
+                            _setUpdateMethods();
+                          });
+                          _saveTesterBleMode(value);
+                        },
+                      ),
+
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ElevatedButton.icon(
+                          onPressed: _isCheckingUpdate || _flash.isFlashing
+                              ? null
+                              : _handleManualUpdateCheck,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: indicatorColor,
+                            elevation: 0,
+                          ),
+                          icon: _isCheckingUpdate
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.red),
+                                )
+                              : const Icon(Icons.refresh),
+                          label: Text(l10n.checkFirmwareUpdateButton),
+                        ),
+                      ),
+                      if (_updateStatusMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _updateStatusMessage!,
+                          style: TextStyle(
+                              color: Colors.grey.shade700, fontSize: 14),
+                        ),
+                      ],
+                    ],
+                    if (_availableUpdate != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        key: _updateKey,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          border: Border.all(color: Colors.red.shade200),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.new_releases_sharp,
+                                    color: Colors.red),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.newFirmwareVersionFound,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.red,
+                                        fontSize: 15),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                                l10n.versionLabel(_availableUpdate!['version']),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                            Text(l10n.releasedLabel(_availableUpdate!['date']),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                            if (_flash.isFlashing) ...[
+                              const SizedBox(height: 12),
+                              LinearProgressIndicator(
+                                value: _flash.progress,
+                                color: Colors.red,
+                                backgroundColor: Colors.red.shade100,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _flash.status,
+                                style: TextStyle(
+                                    fontSize: 12, color: Colors.grey.shade700),
+                              ),
+                            ] else ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 8,
+                                children: [
+                                  if (viaUSB)
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.red,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      icon: const Icon(Icons.usb, size: 18),
+                                      onPressed: _handleStartUsbFirmwareUpdate,
+                                      label: Text(l10n.flashViaUsb),
+                                    ),
+                                  if (viaBLE)
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.red,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      icon:
+                                          const Icon(Icons.flash_on, size: 18),
+                                      onPressed: _handleStartFirmwareUpdate,
+                                      label: Text(l10n.flashViaBLE),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(l10n.checkUpdateStartup)),
+                        Checkbox(
+                          activeColor: colorPrimary,
+                          value: autoCheck,
+                          onChanged: (value) async {
+                            if (value == null) return;
+                            setState(() => autoCheck = value);
+                            await prefs.setBool('auto_check_updates', value);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    const AppLinks(),
                   ],
-                ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 12),
-                const AppLinks(),
-              ],
-            ),
+                )),
           ),
         );
       },
@@ -901,7 +929,8 @@ class SettingsScreenState extends State<SettingsScreen> {
       }
     } catch (e) {
       if (!isCancelled) {
-        ToastUtils().showErrorToast('$e');
+        logger.e('Flash BLE error: $e');
+        ToastUtils().showErrorToast(l10n.flashFailed);
       }
     } finally {
       // After a cancel, the next update may already be running.

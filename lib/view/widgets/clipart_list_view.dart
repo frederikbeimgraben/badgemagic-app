@@ -38,7 +38,9 @@ class SavedClipartListView extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        return Container(
+        return Center(
+            child: Container(
+          constraints: const BoxConstraints(maxWidth: 480),
           margin: EdgeInsets.only(bottom: 12.h),
           padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
           decoration: BoxDecoration(
@@ -134,7 +136,7 @@ class SavedClipartListView extends StatelessWidget {
               ),
             ],
           ),
-        );
+        ));
       },
     );
   }

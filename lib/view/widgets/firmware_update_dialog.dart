@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../others/localization_service.dart';
 import '../../others/toast_utils.dart';
+import '../../others/app_logger.dart';
+import '../../providers/firmware_flash_state.dart';
 import '../../providers/firmware_update_usb.dart';
 import '../../providers/firmware_update_ble.dart';
 import '../../providers/main_navigation.dart';
@@ -156,11 +158,14 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
       }
 
       ToastUtils().showToast(l10n.firmwareUpdateSuccess);
+      GetIt.instance<FirmwareFlashState>().setAvailableUpdate(null);
       if (mounted) {
         Navigator.of(context).pop();
       }
     } catch (e) {
-      ToastUtils().showErrorToast('$e');
+      logger.e('Flash USB error: $e');
+      ToastUtils().showErrorToast(
+          e is FirmwareFlashException ? e.message : l10n.flashFailed);
       if (mounted) {
         setState(() {
           _isFlashing = false;
@@ -178,6 +183,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
     return PopScope(
         canPop: !_isFlashing,
         child: AlertDialog(
+          scrollable: true,
           title: Row(
             children: [
               const Icon(Icons.usb, color: Colors.red),
@@ -264,6 +270,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
                     await _skipVersionPermanently(widget.version);
                   }
                   if (!context.mounted) return;
+                  GetIt.instance<FirmwareFlashState>().showUpdate = true;
                   final navigator = Navigator.of(context)..pop();
                   if (navigator.canPop()) {
                     // Another screen covers the bottom bar.

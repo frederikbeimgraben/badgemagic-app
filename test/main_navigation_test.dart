@@ -24,7 +24,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 
 import 'utils/app_harness.dart';
@@ -276,8 +275,11 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
     }
 
+    GetIt.instance<FirmwareFlashState>().setAvailableUpdate(
+        {'version': '9.9', 'date': '', 'hasOtaFirmware': true});
     await chooseBluetooth();
     expect(selectedPage(tester), AppPage.settings.index);
+    expect(find.text('Flash via BLE').hitTestable(), findsOneWidget);
     await tapAndSettle(tester, destination('Create'));
 
     // With another screen on top, back leads to that screen again.
@@ -292,7 +294,6 @@ void main() {
 
   testWidgets('Firmware progress is still shown after a look at another page',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'developer_mode': true});
     final flash = GetIt.instance<FirmwareFlashState>()
       ..setAvailableUpdate({'version': '9.9', 'date': '', 'changelog': ''})
       ..report('Writing 10%', progress: 0.1);

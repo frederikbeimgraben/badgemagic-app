@@ -493,7 +493,41 @@ class AnimationBadgeProvider extends ChangeNotifier {
   List<List<List<bool>>>? _framesForBadge() =>
       isGifActive ? limitFrames(_gifFrames!) : badgeFrames(_currentAnimation);
 
+  Future<void>? _directUpdates;
+  Future<void> Function()? _nextDirectUpdate;
+
+  /// Writes the text to the connected badge, without a new search.
+  ///
+  /// Updates never overlap. Of those that come in while one is written, only
+  /// the latest follows.
   Future<void> sendDirectLegacyUpdate({
+    required String text,
+    required BadgeMessageProvider badgeData,
+    required bool flash,
+    required bool marquee,
+    required bool invert,
+    required int speed,
+  }) async {
+    _nextDirectUpdate = () => _writeDirectUpdate(
+        text: text,
+        badgeData: badgeData,
+        flash: flash,
+        marquee: marquee,
+        invert: invert,
+        speed: speed);
+    return _directUpdates ??= _writeDirectUpdates();
+  }
+
+  Future<void> _writeDirectUpdates() async {
+    while (_nextDirectUpdate != null) {
+      final update = _nextDirectUpdate!;
+      _nextDirectUpdate = null;
+      await update();
+    }
+    _directUpdates = null;
+  }
+
+  Future<void> _writeDirectUpdate({
     required String text,
     required BadgeMessageProvider badgeData,
     required bool flash,
@@ -726,14 +760,11 @@ class AnimationBadgeProvider extends ChangeNotifier {
     }
   }
 
-  Future<List<int>?> generateAnimationUsbPayload(
-    BadgeMessageProvider badgeData,
-    int speedLevel,
-  ) async {
+  Future<List<int>?> generateAnimationUsbPayload(int speedLevel) async {
     final frames = _framesForBadge();
     if (frames == null) return null;
-    // The firmware is unknown over USB, and taken for the open one.
     final message = framesToMessage(frames, speedMap[speedLevel] ?? Speed.one,
+        frameWidth: manufacturerFrameWidth,
         flash: isEffectActive(FlashEffect()),
         marquee: isEffectActive(MarqueeEffect()),
         invert: isEffectActive(InvertLEDEffect()));

@@ -49,11 +49,7 @@ Future<void> sendToBadge(
 
   if (method == _SendMethod.bluetooth) {
     final editor = context.read<AnimationBadgeProvider>();
-    final result = await runWithTransferDialog(context, () async {
-      final cancellation = TransferCancellation.current;
-      await AnimationBadgeProvider.releaseConnectedBadge();
-      return cancellation.isCancelled ? null : await viaBluetooth();
-    });
+    final result = await runWithTransferDialog(context, viaBluetooth);
     final badge = result?.connectedBadge;
     if (badge != null) editor.setNgConnected(true, device: badge);
     return;

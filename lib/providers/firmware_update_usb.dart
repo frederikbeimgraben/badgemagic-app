@@ -10,7 +10,15 @@ import 'package:get_it/get_it.dart';
 import '../models/hardware_variant.dart';
 import '../others/app_logger.dart';
 import '../others/localization_service.dart';
-import '../others/toast_utils.dart';
+
+/// A reason why the firmware was not written that the user can understand.
+class FirmwareFlashException implements Exception {
+  final String message;
+  const FirmwareFlashException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 class WchUsbIspFlasher {
   static const MethodChannel _channel =
@@ -105,16 +113,14 @@ class WchUsbIspFlasher {
   }) async {
     final dynamic device = await _channel.invokeMethod('getIspDevice');
     if (device == null) {
-      ToastUtils().showErrorToast(l10n.badgeIspNotFound);
-      throw Exception("Badge WCH ISP not found");
+      throw FirmwareFlashException(l10n.badgeIspNotFound);
     }
     final bool hasPermission = device['hasPermission'] ?? false;
     if (!hasPermission) {
       final bool granted =
           await _channel.invokeMethod('requestUsbPermission') ?? false;
       if (!granted) {
-        ToastUtils().showErrorToast(l10n.usbPermissionDenied);
-        throw Exception("USB permission denied.");
+        throw FirmwareFlashException(l10n.usbPermissionDenied);
       }
     }
 
@@ -123,7 +129,6 @@ class WchUsbIspFlasher {
     });
 
     onProgress?.call(1.0);
-    ToastUtils().showToast(l10n.firmwareUpdateSuccessShort);
   }
 
   Future<String?> _findWchispBinary() async {
@@ -157,8 +162,7 @@ class WchUsbIspFlasher {
   }) async {
     final wchispPath = await _findWchispBinary();
     if (wchispPath == null) {
-      ToastUtils().showErrorToast(l10n.wchispNotFound);
-      throw Exception("wchisp not found (PATH and common locations)");
+      throw FirmwareFlashException(l10n.wchispNotFound);
     }
 
     final tempDir = await Directory.systemTemp.createTemp('badgemagic_fw_');
@@ -180,19 +184,14 @@ class WchUsbIspFlasher {
       final exitCode = await process.exitCode;
 
       if (exitCode != 0) {
-        final err = stderrBuf.toString();
-        if (err.toLowerCase().contains('permission') ||
-            err.toLowerCase().contains('access') ||
-            err.toLowerCase().contains('udev')) {
-          ToastUtils().showErrorToast(l10n.usbUdevRulesMissing);
-        } else {
-          ToastUtils().showErrorToast(l10n.flashFailed);
-        }
-        throw Exception("wchisp flash failed (exit $exitCode): $err");
+        logger.e('wchisp flash failed (exit $exitCode): $stderrBuf');
+        final err = stderrBuf.toString().toLowerCase();
+        final isDenied = ['permission', 'access', 'udev'].any(err.contains);
+        throw FirmwareFlashException(
+            isDenied ? l10n.usbUdevRulesMissing : l10n.flashFailed);
       }
 
       onProgress?.call(1.0);
-      ToastUtils().showToast(l10n.firmwareUpdateSuccessShort);
     } finally {
       if (await fwFile.exists()) await fwFile.delete();
       await tempDir.delete(recursive: true);

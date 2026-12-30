@@ -15,7 +15,6 @@ import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
-import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -103,8 +102,7 @@ void main() {
       provider.setAnimationMode(animation);
       expect(provider.isSpecialAnimationSelected(), isTrue);
 
-      final payload =
-          await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 3);
+      final payload = await provider.generateAnimationUsbPayload(3);
 
       expect(payload![8], 0x25, reason: 'speed 2, mode "animation"');
       final frames = badgeFrames(animation)!;
@@ -276,15 +274,13 @@ void main() {
     addTearDown(provider.dispose);
 
     provider.playGif(gif);
-    final payload =
-        await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 8);
+    final payload = await provider.generateAnimationUsbPayload(8);
     expect(payload![8], 0x75, reason: 'speed 7, mode "animation"');
     expect(framesShownByBadge(payload), [...gif, ...gif]);
 
     final feet = animationMap[14]!;
     provider.setAnimationMode(feet);
-    final next =
-        await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 8);
+    final next = await provider.generateAnimationUsbPayload(8);
     expect(framesShownByBadge(next!), badgeFrames(feet));
   });
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/ng_command_state.dart';
@@ -19,6 +20,7 @@ import 'package:badgemagic/providers/badge_message_provider.dart'
     hide modeValueMap, speedMap;
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/firmware_update_usb.dart';
+import 'package:badgemagic/providers/firmware_flash_state.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/next_gen_provider.dart';
@@ -207,6 +209,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
         prefs.getBool('skip_firmware_version_$version') ?? false;
 
     if (mounted && !shouldSkip) {
+      GetIt.instance<FirmwareFlashState>().setAvailableUpdate(updateInfo);
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -559,11 +562,14 @@ class _BadgeEditorState extends State<_BadgeEditor>
                           (provider) => provider.isNgConnected);
                   final canStream = context.select<BadgeScanProvider, bool>(
                       (settings) => settings.isStreamingEnabled);
-                  final minHeight = !isNgConnected
-                      ? 560
-                      : canStream
-                          ? 930
-                          : 760;
+                  final textScale =
+                      MediaQuery.textScalerOf(context).scale(10) / 10;
+                  final minHeight = (!isNgConnected
+                          ? 560
+                          : canStream
+                              ? 930
+                              : 760) *
+                      math.max(1, textScale);
                   final bool isHeightConstrained =
                       layoutConstraints.maxHeight < minHeight;
 
@@ -609,16 +615,13 @@ class _BadgeEditorState extends State<_BadgeEditor>
                     final isStreamingFeatureEnabled =
                         context.watch<BadgeScanProvider>().isStreamingEnabled;
 
-                    Future<void> sendNgCmd(List<int> cmd, String msg) async {
-                      try {
-                        final state =
-                            NgCommandState(device: device, command: cmd);
-                        final res = await state.process();
-                        if (res != null) debugPrint(msg);
-                      } catch (e) {
-                        ToastUtils().showErrorToast(
-                            e.toString().replaceAll("Exception: ", ""));
-                      }
+                    // Whether the badge confirmed the command.
+                    Future<bool> sendNgCmd(List<int> cmd, String msg) async {
+                      final state =
+                          await NgCommandState(device: device, command: cmd)
+                              .process();
+                      debugPrint(msg);
+                      return state is CompletedState && state.isSuccess;
                     }
 
                     return Card(
@@ -997,9 +1000,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
         context: context,
       );
 
-  Future<List<int>?> _animationPayload() =>
-      animationProvider.generateAnimationUsbPayload(
-          badgeData, speedDialProvider.getOuterValue());
+  Future<List<int>?> _animationPayload() => animationProvider
+      .generateAnimationUsbPayload(speedDialProvider.getOuterValue());
 
   Future<List<int>?> _textPayload() => animationProvider.generateLegacyPayload(
         text: inlineImageController.text,
@@ -1031,7 +1033,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
   }
 
   void _showMoreOptionsBottomSheet(BuildContext context, BleDevice device,
-      Function(List<int>, String) sendCmd) {
+      Future<bool> Function(List<int>, String) sendCmd) {
     final animProvider =
         Provider.of<AnimationBadgeProvider>(context, listen: false);
     final badgeScanProvider =
@@ -1138,11 +1140,18 @@ class _BadgeEditorState extends State<_BadgeEditor>
                       try {
                         if (newName.isNotEmpty &&
                             newName != animProvider.ngDeviceName) {
-                          await sendCmd(
-                              NgCommand.setBleName(newName), l10n.nameApplied);
+                          if (!await sendCmd(NgCommand.setBleName(newName),
+                              l10n.nameApplied)) {
+                            ToastUtils().showErrorToast(l10n.transferFailed);
+                            return;
+                          }
                           animProvider.setNgDeviceName(newName);
 
-                          await sendCmd(NgCommand.saveCfg(), l10n.savedToFlash);
+                          if (!await sendCmd(
+                              NgCommand.saveCfg(), l10n.savedToFlash)) {
+                            ToastUtils().showErrorToast(l10n.transferFailed);
+                            return;
+                          }
                           await sendCmd(NgCommand.powerOff(), l10n.turnOff);
                           await animProvider.disconnectBadge();
 

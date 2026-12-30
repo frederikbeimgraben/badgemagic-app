@@ -25,9 +25,10 @@ class DataTransferManager {
   DataTransferManager(this.data);
 
   /// Columns per frame on the connected badge. Over USB the firmware is
-  /// unknown, so the messages stay as they are.
+  /// unknown, and taken for the open one.
   int get _frameWidth {
-    final bool isOpenFirmware = isNextGenBadge == true ||
+    final bool isOpenFirmware = connectedDevice == null ||
+        isNextGenBadge == true ||
         // In case the open firmware is too old for the next-gen service.
         connectedDevice?.name?.trim().toLowerCase() ==
             openFirmwareBadgeName.toLowerCase();
