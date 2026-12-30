@@ -138,6 +138,10 @@ void main() {
 
     // USB.
     expect(await columns(), 48);
+    // Live updates only tell the kind of badge.
+    manager.isNextGenBadge = true;
+    expect(await columns(), 88);
+    manager.isNextGenBadge = null;
     manager.connectedDevice = BleDevice(deviceId: 'a', name: 'LSLED');
     expect(await columns(), 48);
     manager.isNextGenBadge = true;
