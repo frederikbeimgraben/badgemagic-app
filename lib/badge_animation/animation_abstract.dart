@@ -27,14 +27,13 @@ int centeredOffset(List<List<bool>> grid, int badgeWidth) {
 ///
 /// Texts that do not fit on the badge appear in pages of [badgeWidth] columns.
 /// Messages are filled up to a multiple of eight columns, so a text that fits
-/// can still be a little wider than the badge. The padding is lit in an
-/// inverted text.
+/// can still be a little wider than the badge.
 List<List<bool>> withoutPaddingPage(List<List<bool>> grid, int badgeWidth) {
   final width = grid.first.length;
   final lastPage = width - width % badgeWidth;
   if (lastPage == 0 || lastPage == width) return grid;
-  final padding = grid.first.last;
-  final isPadding =
-      grid.every((row) => !row.getRange(lastPage, width).contains(!padding));
-  return isPadding ? [for (final row in grid) row.sublist(0, lastPage)] : grid;
+  if (grid.any((row) => row.getRange(lastPage, width).contains(true))) {
+    return grid;
+  }
+  return [for (final row in grid) row.sublist(0, lastPage)];
 }

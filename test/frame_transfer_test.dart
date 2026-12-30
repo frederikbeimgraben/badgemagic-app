@@ -167,12 +167,15 @@ void main() {
     test('frames are cut to the width of the badge', () {
       final saved = framesToMessage(snake, Speed.two,
           frameWidth: manufacturerFrameWidth, flash: true, invert: true);
-      final open = messageForBadge(saved, frameWidth: openFirmwareFrameWidth);
+      final open = messageForBadge(saved,
+          frameWidth: openFirmwareFrameWidth, isOpenFirmware: true);
       expect(
           open.toJson(),
           framesToMessage(snake, Speed.two, flash: true, invert: true)
               .toJson());
-      expect(messageForBadge(saved, frameWidth: manufacturerFrameWidth),
+      expect(
+          messageForBadge(saved,
+              frameWidth: manufacturerFrameWidth, isOpenFirmware: false),
           same(saved));
     });
 
@@ -180,7 +183,9 @@ void main() {
       // As wide as one frame.
       final text = Message(
           text: List.filled(6, '00386CC6C6FEC6C6C6C600'), mode: Mode.animation);
-      expect(messageForBadge(text, frameWidth: openFirmwareFrameWidth),
+      expect(
+          messageForBadge(text,
+              frameWidth: openFirmwareFrameWidth, isOpenFirmware: true),
           same(text));
     });
 
@@ -188,7 +193,7 @@ void main() {
       final saved =
           framesToMessage(snake, Speed.two, frameWidth: manufacturerFrameWidth);
       final open = messageForBadge(Message.fromJson(saved.toJson()),
-          frameWidth: openFirmwareFrameWidth);
+          frameWidth: openFirmwareFrameWidth, isOpenFirmware: true);
       expect(open.toJson(), framesToMessage(snake, Speed.two).toJson());
     });
 
@@ -201,7 +206,9 @@ void main() {
             text: text,
             mode: Mode.animation,
             frameWidth: manufacturerFrameWidth);
-        expect(messageForBadge(damaged, frameWidth: openFirmwareFrameWidth),
+        expect(
+            messageForBadge(damaged,
+                frameWidth: openFirmwareFrameWidth, isOpenFirmware: true),
             same(damaged));
       }
     });
@@ -209,7 +216,8 @@ void main() {
     test('modes that no firmware knows are sent as frames', () {
       for (final mode in Mode.values) {
         final saved = Message(text: ['00386CC6C6FEC6C6C6C600'], mode: mode);
-        final sent = messageForBadge(saved, frameWidth: openFirmwareFrameWidth);
+        final sent = messageForBadge(saved,
+            frameWidth: openFirmwareFrameWidth, isOpenFirmware: true);
         if (mode.index <= Mode.laser.index) {
           expect(sent, same(saved), reason: '$mode');
         } else {
