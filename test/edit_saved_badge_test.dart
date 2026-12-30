@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
@@ -15,8 +17,9 @@ import 'utils/app_harness.dart';
 void main() {
   setUpApp();
 
-  Future<void> openEditor(WidgetTester tester) async {
-    File('${documents.path}/tag.json').writeAsStringSync(savedBadge);
+  Future<void> openEditor(WidgetTester tester,
+      {String badge = savedBadge}) async {
+    File('${documents.path}/tag.json').writeAsStringSync(badge);
     File('${documents.path}/badge_original_texts.json')
         .writeAsStringSync('{"tag.json":"A"}');
     await pumpApp(
@@ -207,6 +210,53 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('uses the font and size of the badge while it is open',
+      (tester) async {
+    final fonts = GetIt.instance<FontProvider>()
+      ..changeTextSize(BadgeTextSize.large);
+    final badge = savedBadge.replaceFirst(
+        '"invert"', '"font":"Lato","textSize":"small","invert"');
+    await openEditor(tester, badge: badge);
+    expect(fonts.selectedFont, 'Lato');
+    expect(fonts.textSize, BadgeTextSize.small);
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    expect(find.byType(HomeScreen), findsNothing);
+    expect(fonts.selectedFont, isNull);
+    expect(fonts.textSize, BadgeTextSize.large);
+    await close(tester);
+  });
+
+  testWidgets('saves the font and size with the badge', (tester) async {
+    await openEditor(tester);
+    final fonts = GetIt.instance<FontProvider>();
+    await tester.tap(find.text('Small'));
+    await settle(tester);
+    expect(fonts.textSize, BadgeTextSize.small);
+    tester
+        .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Save'))
+        .onPressed!();
+    for (var i = 0;
+        i < 20 && find.byType(HomeScreen).evaluate().isNotEmpty;
+        i++) {
+      await settle(tester);
+    }
+    final saved =
+        jsonDecode(File('${documents.path}/tag.json').readAsStringSync());
+    expect(saved['messages'][0], containsPair('textSize', 'small'));
+    expect(saved['messages'][0], containsPair('font', null));
+    expect(fonts.textSize, BadgeTextSize.medium);
+    await close(tester);
+  });
+
+  testWidgets('keeps the selection for badges without a font', (tester) async {
+    final fonts = GetIt.instance<FontProvider>()
+      ..changeTextSize(BadgeTextSize.large);
+    await openEditor(tester);
+    expect(fonts.textSize, BadgeTextSize.large);
+    await close(tester);
+  });
+
   final otherChanges = <String, void Function(BuildContext)>{
     'speed': (context) => context.read<SpeedDialProvider>().setDialValue(2),
     'effect': (context) =>
@@ -215,6 +265,8 @@ void main() {
         .read<AnimationBadgeProvider>()
         .setAnimationMode(animationMap[2]),
     'font': (context) => context.read<FontProvider>().changeFont('Roboto'),
+    'text size': (context) =>
+        context.read<FontProvider>().changeTextSize(BadgeTextSize.large),
   };
   for (final MapEntry(key: name, value: change) in otherChanges.entries) {
     testWidgets('asks after a change of the $name', (tester) async {

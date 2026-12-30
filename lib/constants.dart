@@ -16,10 +16,6 @@ const String aniLaser = 'assets/animations/ic_anim_laser.gif';
 const String aniPicture = 'assets/animations/ic_anim_picture.gif';
 const String aniUp = 'assets/animations/ic_anim_up.gif';
 const String aniRight = 'assets/animations/ic_anim_right.gif';
-const String aniPacman = 'assets/animations/ic_anim_pacman.gif';
-const String aniChevronLeft = 'assets/animations/ic_anim_chevron_left.gif';
-const String aniDiamond = 'assets/animations/ic_anim_diamond.gif';
-const String aniBrokenHearts = 'assets/animations/ic_anim_broken_hearts.gif';
 const String aniSnowflake = 'assets/animations/ic_anim_snowflake.gif';
 
 const String effFlash = 'assets/effects/ic_effect_flash.gif';

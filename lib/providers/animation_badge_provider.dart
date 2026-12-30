@@ -139,9 +139,8 @@ class AnimationBadgeProvider extends ChangeNotifier {
     return [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].contains(idx);
   }
 
-  void resetToTextAnimation() {
-    setAnimationMode(LeftAnimation());
-  }
+  /// Whether a full-screen animation or GIF plays instead of the text.
+  bool get isSceneActive => isSpecialAnimationSelected() || isGifActive;
 
   /// Whether the app draws the frames that the badge shows, instead of the
   /// firmware drawing them from a text.
@@ -398,6 +397,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
     if (message.isNotEmpty) {
       clearGif();
     } else if (_isGif) {
+      if (!(_timer?.isActive ?? false)) startTimer();
       return;
     }
     bool isSpecial = isSpecialAnimationSelected();
@@ -408,6 +408,8 @@ class AnimationBadgeProvider extends ChangeNotifier {
     if (_timer == null || !_timer!.isActive) {
       startTimer();
     }
+    // Special animations draw themselves.
+    if (message.isEmpty) return;
     List<String> hexString = await converters.messageTohex(message, isInverted);
     if (_disposed) return;
     List<List<bool>> binaryArray = hexStringToBool(hexString.join());

@@ -5,7 +5,7 @@ import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/view/settings_screen.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
-import 'package:badgemagic/view/widgets/speed_dial.dart';
+import 'package:badgemagic/view/widgets/speed_slider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,14 +129,14 @@ void main() {
     await pumpApp(
       tester,
       ChangeNotifierProvider.value(
-          value: speed, child: const Scaffold(body: RadialDial())),
+          value: speed, child: const Scaffold(body: SpeedSlider())),
     );
     final dial = find.bySemanticsLabel('Speed');
     tester.semantics.increase(find.semantics.byLabel('Speed'));
     await settle(tester);
     expect(speed.getOuterValue(), 8);
     expect(tester.getSemantics(dial),
-        isSemantics(label: 'Speed', value: '8', hasIncreaseAction: false));
+        isSemantics(label: 'Speed', value: '8', isSlider: true));
     semantics.dispose();
     animation.dispose();
   });

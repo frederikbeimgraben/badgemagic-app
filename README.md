@@ -21,8 +21,9 @@ The Badge Magic app is a comprehensive LED badge management system that lets you
 ### 🎭 **Animation & Effects**
 - **22 Animation Types**: Left, Right, Up, Down, Fixed, Splitting, Snowflake, Picture, Laser, Pacman, Chevron, Diamond, Broken Hearts, Cupid, Feet, Fish, Diagonal, Emergency, Beating Hearts, Fireworks, Digital Rain (Equalizer), and Cycle
 - **3 Visual Effects**: Flash, Invert, and Marquee
-- **Speed Control**: 8-speed radial dial for precise animation timing
-- **Transition Tab**: Quick access to basic animations
+- **Speed Control**: Slider with 8 speeds
+- **Motion Tab**: Movements of the text
+- **Scenes Tab**: Full-screen animations and GIFs that play instead of the text
 
 ### 💾 **Badge Management**
 - **Save & Edit**: Save badges with original text preservation for easy editing
@@ -38,7 +39,7 @@ The Badge Magic app is a comprehensive LED badge management system that lets you
 - **Import from image**: It is possible to pixelate an image from the gallery
 
 ### 📱 **User Interface**
-- **4 Main Tabs**: Speed, Transition, Effects, and Animation
+- **4 Main Tabs**: Text, Motion, Effects, and Scenes
 - **Multi-language Support**: English, Hindi, and Italian
 - **Settings Screen**: Bluetooth device management and scan preferences
 - **Navigation Drawer**: Easy access to all features
@@ -147,10 +148,10 @@ There are a number of devices with Bluetooth on the market. As far as we can tel
 
 The app features a modern, tabbed interface with four main sections:
 
-1. **Speed Tab**: Radial dial for controlling animation speed (8 levels)
-2. **Transition Tab**: Quick access to basic text animations (Left, Right, Up, Down, Fixed)
+1. **Text Tab**: Font and size of the text
+2. **Motion Tab**: Speed (8 levels) and movement of the text (Left, Right, Up, Down, Fixed, and more)
 3. **Effects Tab**: Visual effects (Flash, Invert, Marquee)
-4. **Animation Tab**: Advanced animations including Pacman, Hearts, Fireworks, and more
+4. **Scenes Tab**: Full-screen animations including Pacman, Hearts, Fireworks, and more
 
 ### Key Screens
 

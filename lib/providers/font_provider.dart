@@ -30,6 +30,22 @@ class FontProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The font and the text size, as stored in the message of a saved badge.
+  Map<String, String?> get badgeStyle =>
+      {'font': _selectedFont, 'textSize': _textSize.name};
+
+  /// Selects the font and size of a saved badge.
+  ///
+  /// Badges from older versions have neither and keep the current selection.
+  void applyBadgeStyle(Map<String, dynamic> message) {
+    if (!message.containsKey('textSize')) return;
+    final font = message['font'];
+    _selectedFont = availableFonts.contains(font) ? font as String : null;
+    _textSize = BadgeTextSize.values.asNameMap()[message['textSize']] ??
+        BadgeTextSize.medium;
+    notifyListeners();
+  }
+
   TextStyle get selectedTextStyle {
     final style = _mediumTextStyle;
     return style.copyWith(fontSize: style.fontSize! * _textSize.fontScale);

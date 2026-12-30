@@ -21,7 +21,7 @@ import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
-import 'package:badgemagic/view/widgets/speed_dial.dart';
+import 'package:badgemagic/view/widgets/text_tab.dart';
 import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
@@ -220,13 +220,13 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('Picker leaves the dial and the text field untouched',
+  testWidgets('Picker leaves the tab and the text field untouched',
       (tester) async {
     await pumpHome(tester);
-    final dial = tester.getRect(find.byType(RadialDial));
+    final tab = tester.getRect(find.byType(TextTab));
     await openPicker(tester);
 
-    expect(tester.getRect(find.byType(RadialDial)), dial);
+    expect(tester.getRect(find.byType(TextTab)), tab);
     final picker = tester.getRect(find.byType(BadgeClipartPicker));
     expect(
         picker.top,
@@ -372,16 +372,15 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('Text size menu changes the size of the badge text',
-      (tester) async {
+  testWidgets('Text tab changes the size of the badge text', (tester) async {
     await pumpHome(tester, screen: const Size(320, 480));
     final fonts = GetIt.instance<FontProvider>();
-    await tester.tap(find.byIcon(Icons.format_size));
-    await settle(tester);
     expect(tester.getSemantics(find.text('Medium')),
         isSemantics(label: 'Medium', isSelected: true, hasTapAction: true));
     expect(tester.getSemantics(find.text('Large')),
         isSemantics(label: 'Large', isSelected: false, hasTapAction: true));
+    await tester.ensureVisible(find.text('Large'));
+    await tester.pump();
     await tester.tap(find.text('Large'));
     await settle(tester);
     expect(fonts.textSize, BadgeTextSize.large);
