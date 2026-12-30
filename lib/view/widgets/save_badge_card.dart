@@ -44,6 +44,7 @@ class SaveBadgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = GetIt.instance.get<LocalizationService>().l10n;
     BadgeMessageProvider badge = BadgeMessageProvider();
     return InkWell(
       onLongPress: onLongPress,
@@ -138,6 +139,7 @@ class SaveBadgeCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: l10n.playPreview,
                         icon: Image.asset(
                           "assets/icons/t_play.png",
                           height: 20,
@@ -151,26 +153,21 @@ class SaveBadgeCard extends StatelessWidget {
                         },
                       ),
                       IconButton(
+                        tooltip: l10n.editBadge,
                         icon: const Icon(
                           Icons.edit,
                           color: colorOnSurface,
                         ),
-                        onPressed: () async {
-                          final navigator = Navigator.of(context);
-                          final confirmed =
-                              await provider.showEditBadgeConfirmation(context);
-                          if (confirmed) {
-                            navigator.push(
-                              MaterialPageRoute(
-                                builder: (context) => HomeScreen(
-                                  savedBadgeFilename: badgeData.key,
-                                ),
-                              ),
-                            );
-                          }
-                        },
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => HomeScreen(
+                              savedBadgeFilename: badgeData.key,
+                            ),
+                          ),
+                        ),
                       ),
                       IconButton(
+                        tooltip: l10n.transferButton,
                         icon: Image.asset(
                           "assets/icons/t_updown.png",
                           height: 24.h,
@@ -185,6 +182,7 @@ class SaveBadgeCard extends StatelessWidget {
                         },
                       ),
                       IconButton(
+                        tooltip: l10n.shareBadge,
                         icon: const Icon(
                           Icons.share,
                           color: colorOnSurface,
@@ -194,6 +192,7 @@ class SaveBadgeCard extends StatelessWidget {
                         },
                       ),
                       IconButton(
+                        tooltip: l10n.delete,
                         icon: const Icon(
                           Icons.delete,
                           color: colorOnSurface,
@@ -214,7 +213,7 @@ class SaveBadgeCard extends StatelessWidget {
                             if (slotProvider.isSelected(badgeData.key)) {
                               slotProvider.toggleSelection(badgeData.key);
                             }
-                            toastUtils.showToast("Badge Deleted Successfully");
+                            toastUtils.showToast(l10n.badgeDeletedSuccessfully);
                             await refreshBadgesCallback(badgeData);
                             provider.updateSelectionPreview(
                                 slotProvider.selectedBadges,

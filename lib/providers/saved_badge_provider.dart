@@ -1,6 +1,4 @@
 import 'package:badgemagic/models/data.dart';
-import 'dart:convert';
-import 'dart:io';
 import 'package:badgemagic/models/messages.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
@@ -11,11 +9,9 @@ import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/badge_animation/ani_splitting.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
-import 'package:badgemagic/others/localization_service.dart';
 import 'package:get_it/get_it.dart';
 
 Map<int, Speed> speedMap = {
@@ -145,64 +141,13 @@ class SavedBadgeProvider extends ChangeNotifier {
     return true;
   }
 
-  Future<void> updateBadgeData(String filename, String message, bool isFlash,
+  /// Overwrites a saved badge and returns whether it was written.
+  Future<bool> updateBadgeData(String filename, String message, bool isFlash,
       bool isMarquee, bool isInvert, int? speed, int animation) async {
-    String cleanFilename = filename;
-    if (cleanFilename.endsWith('.json')) {
-      cleanFilename = cleanFilename.substring(0, cleanFilename.length - 5);
-    }
-
-    logger.i('Updating existing badge: $cleanFilename');
-
-    Data data = await getBadgeData(
-      message,
-      isFlash,
-      isMarquee,
-      isInvert,
-      speedMap[speed] ?? Speed.one,
-      modeValueMap[animation]!,
-    );
-
-    try {
-      final directory = await getApplicationDocumentsDirectory();
-      final filePath = '${directory.path}/$cleanFilename.json';
-
-      File file = File(filePath);
-      if (await file.exists()) {
-        logger.i('Found existing badge file to update: $filePath');
-
-        Map<String, dynamic> jsonData = data.toJson();
-        jsonData['messages'][0]['invert'] = isInvert;
-        String jsonString = jsonEncode(jsonData);
-
-        await file.writeAsString(jsonString);
-
-        final cacheKey = '$cleanFilename.json';
-        final cache = fileHelper.imageCacheProvider.savedBadgeCache;
-        final existingIndex =
-            cache.indexWhere((entry) => entry.key == cacheKey);
-
-        if (existingIndex >= 0) {
-          logger.i('Updating existing badge in cache: $cacheKey');
-          cache[existingIndex] = MapEntry(cacheKey, jsonData);
-        }
-
-        await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
-        fileHelper.imageCacheProvider.notify();
-
-        logger.i('Successfully updated badge: $cleanFilename');
-      } else {
-        logger.e('Badge file not found for updating: $filePath');
-        fileHelper.saveBadgeData(data, cleanFilename, isInvert);
-        await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
-      }
-    } catch (e) {
-      logger.e('Error updating badge: $e');
-      fileHelper.saveBadgeData(data, cleanFilename, isInvert);
-      await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
-    }
-
-    logger.d('Updated badge with new text: $message');
+    final saved = await saveBadgeData(
+        filename, message, isFlash, isMarquee, isInvert, speed, animation);
+    if (saved) fileHelper.imageCacheProvider.notify();
+    return saved;
   }
 
   Future<Data> getBadgeData(String text, bool flash, bool marq, bool isInverted,
@@ -371,28 +316,4 @@ class SavedBadgeProvider extends ChangeNotifier {
   }
 
   Map<String, dynamic> getSavedBadgeDataMap() => savedBadgeData;
-
-  Future<bool> showEditBadgeConfirmation(BuildContext context) async {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.editBadge),
-        content: Text(l10n.editBadgeConfirmation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.no),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.yes),
-          ),
-        ],
-      ),
-    );
-
-    return result ?? false;
-  }
 }

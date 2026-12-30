@@ -21,6 +21,7 @@ import 'package:badgemagic/providers/badge_message_provider.dart'
     hide modeValueMap, speedMap;
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/firmware_update_usb.dart';
+import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/next_gen_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
@@ -79,6 +80,16 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+typedef _EditorSnapshot = ({
+  String text,
+  bool flash,
+  bool marquee,
+  bool invert,
+  int speed,
+  int? animation,
+  String? font,
+});
+
 class _BadgeEditor extends StatefulWidget {
   final String? savedBadgeFilename;
 
@@ -101,6 +112,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
   final BadgeMessageProvider badgeData = BadgeMessageProvider();
   final ImageUtils imageUtils = ImageUtils();
   final sharedImages = GetIt.instance<InlineImageProvider>();
+  final FontProvider _fontProvider = GetIt.instance<FontProvider>();
   late final TextEditingController inlineImageController;
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
@@ -120,6 +132,11 @@ class _BadgeEditorState extends State<_BadgeEditor>
   static const _transitionKey = 'badge_transition';
   static const _effectsKey = 'badge_effects';
   bool _hasCheckedThisSession = false;
+
+  /// State of the saved badge as last loaded, to notice unsaved changes.
+  _EditorSnapshot? _savedSnapshot;
+
+  final _isSaving = ValueNotifier(false);
 
   Timer? _debounceTimer;
 
@@ -296,12 +313,73 @@ class _BadgeEditorState extends State<_BadgeEditor>
         speedDialProvider.setDialValue(1);
       }
 
+      _savedSnapshot = _currentSnapshot();
+
       ToastUtils().showToast(
           "${l10n.editingBadge}: ${badgeFilename.substring(0, badgeFilename.length - 5)}");
     } catch (e, st) {
       debugPrint("Failed to load badge data: $e\n$st");
       if (!mounted) return;
       ToastUtils().showToast(l10n.failedToLoadBadgeData);
+    }
+  }
+
+  _EditorSnapshot _currentSnapshot() => (
+        text: inlineImageController.text,
+        flash: animationProvider.isEffectActive(FlashEffect()),
+        marquee: animationProvider.isEffectActive(MarqueeEffect()),
+        invert: animationProvider.isEffectActive(InvertLEDEffect()),
+        speed: speedDialProvider.getOuterValue(),
+        animation: animationProvider.getAnimationIndex(),
+        font: _fontProvider.selectedFont,
+      );
+
+  bool get _hasUnsavedChanges =>
+      _savedSnapshot != null && _savedSnapshot != _currentSnapshot();
+
+  /// Special animations and GIFs replace the text and cannot be saved.
+  bool get _showsSpecialAnimation =>
+      animationProvider.isSpecialAnimationSelected() ||
+      animationProvider.isGifActive;
+
+  Future<void> _confirmLeavingEditor() async {
+    if (_isSaving.value) return;
+    final hasText = inlineImageController.text.trim().isNotEmpty;
+    final canSave = hasText && !_showsSpecialAnimation;
+    final message = _showsSpecialAnimation
+        ? l10n.unsavedChangesSpecialAnimation
+        : hasText
+            ? l10n.unsavedChangesMessage
+            : l10n.unsavedChangesNoText;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.unsavedChanges),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.discard),
+          ),
+          if (canSave)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.save),
+            ),
+        ],
+      ),
+    );
+    if (save == null || !mounted) return;
+    if (save) {
+      await _handleSave();
+    } else {
+      // The font is shared with the other editors.
+      _fontProvider.changeFont(_savedSnapshot?.font);
+      Navigator.of(context).pop();
     }
   }
 
@@ -321,6 +399,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
   @override
   void dispose() {
+    _isSaving.dispose();
     _debounceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
@@ -393,6 +472,27 @@ class _BadgeEditorState extends State<_BadgeEditor>
     InlineImageProvider inlineImageProvider =
         Provider.of<InlineImageProvider>(context);
 
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        inlineImageController,
+        animationProvider,
+        speedDialProvider,
+        _fontProvider,
+        _isSaving,
+      ]),
+      builder: (context, child) => PopScope(
+        // The finished save closes the editor, so nothing else may do so.
+        canPop: !_isSaving.value && !_hasUnsavedChanges,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeavingEditor();
+        },
+        child: child!,
+      ),
+      child: _buildEditor(inlineImageProvider),
+    );
+  }
+
+  Widget _buildEditor(InlineImageProvider inlineImageProvider) {
     return ValueListenableBuilder<Locale?>(
       valueListenable: appLocale,
       builder: (context, _, __) {
@@ -401,6 +501,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
           child: CommonScaffold(
             index: 0,
             title: l10n.appTitle,
+            showBackButton: widget.savedBadgeFilename != null,
             scaffoldKey: const Key(homeScreenTitleKey),
             body: SafeArea(
               child: LayoutBuilder(
@@ -475,9 +576,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
                   final actionButtons = Consumer<AnimationBadgeProvider>(
                       builder: (context, animationProvider, _) {
-                    final isSpecial =
-                        animationProvider.isSpecialAnimationSelected() ||
-                            animationProvider.isGifActive;
+                    final isSpecial = _showsSpecialAnimation;
                     final device = animationProvider.ngDevice;
 
                     final scanProvider = context.watch<BadgeScanProvider>();
@@ -559,6 +658,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
+                                            tooltip: l10n.powerOff,
                                             style: IconButton.styleFrom(
                                               backgroundColor: Colors.red[400],
                                               foregroundColor: Colors.white,
@@ -600,6 +700,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
+                                            tooltip: l10n.disconnect,
                                             style: IconButton.styleFrom(
                                               backgroundColor: mdGrey400,
                                               foregroundColor: Colors.black,
@@ -640,6 +741,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
+                                            tooltip: l10n.renameBadge,
                                             style: IconButton.styleFrom(
                                               foregroundColor:
                                                   animationProvider.isStreaming
@@ -821,6 +923,20 @@ class _BadgeEditorState extends State<_BadgeEditor>
   }
 
   Future<void> _handleSave() async {
+    // A second tap would close one screen too many.
+    if (_isSaving.value) return;
+    _isSaving.value = true;
+    try {
+      await _saveBadge();
+    } catch (e, st) {
+      debugPrint('Failed to save badge: $e\n$st');
+      ToastUtils().showToast(l10n.couldNotSaveBadge);
+    } finally {
+      if (mounted) _isSaving.value = false;
+    }
+  }
+
+  Future<void> _saveBadge() async {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     if (inlineImageController.text.trim().isEmpty) {
       ToastUtils().showToast(l10n.pleaseEnterMessage);
@@ -834,7 +950,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
         baseFilename = baseFilename.substring(0, baseFilename.length - 5);
       }
 
-      await savedBadgeProvider.updateBadgeData(
+      final saved = await savedBadgeProvider.updateBadgeData(
         baseFilename,
         inlineImageController.text,
         animationProvider.isEffectActive(FlashEffect()),
@@ -844,6 +960,10 @@ class _BadgeEditorState extends State<_BadgeEditor>
         animationProvider.getAnimationIndex() ?? 1,
       );
 
+      if (!saved) {
+        ToastUtils().showToast(l10n.couldNotSaveBadge);
+        return;
+      }
       ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -995,7 +1115,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
                   ),
                   SizedBox(height: 16.h),
                   Text(
-                    "Choose Transfer Method",
+                    l10n.chooseTransferMethod,
                     style: TextStyle(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.bold,

@@ -13,7 +13,7 @@ const Color colorOnSurface = Color(0xFF000000);
 const Color colorOnPrimary = Color(0xFFFFFFFF);
 const Color colorTextStrong = Color(0xDD000000);
 const Color colorTextMuted = Color(0x8A000000);
-const Color colorTextSecondary = Color(0xFF9E9E9E);
+const Color colorTextSecondary = Color(0xFF757575);
 const Color colorNeutralDark = Color(0xFF616161);
 
 const Color colorError = Color(0xFFF44336);

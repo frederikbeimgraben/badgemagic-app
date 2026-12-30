@@ -123,6 +123,7 @@ class SavedClipartListView extends StatelessWidget {
                         ),
                       );
                     },
+                    tooltip: l10n.editClipart,
                     icon: const Icon(Icons.edit_outlined),
                   ),
                   IconButton(

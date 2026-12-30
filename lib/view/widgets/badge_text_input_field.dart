@@ -274,6 +274,7 @@ class BadgeTextInputField extends StatelessWidget {
               vertical: 12.h,
             ),
             prefixIcon: IconButton(
+              tooltip: l10n.insertClipart,
               onPressed: onPrefixTap,
               icon: const Icon(Icons.tag_faces_outlined),
               padding: EdgeInsets.zero,
@@ -352,7 +353,7 @@ class BadgeTextInputField extends StatelessWidget {
                                 null,
                                 ...fontProvider.availableFonts,
                               ].map((opt) {
-                                final label = opt ?? 'Default';
+                                final label = opt ?? l10n.defaultFont;
                                 final selected =
                                     fontProvider.selectedFont == opt;
                                 return MenuItemButton(
@@ -404,10 +405,10 @@ class BadgeTextInputField extends StatelessWidget {
                                         Flexible(
                                           child: Text(
                                             fontProvider.selectedFont ??
-                                                'Default',
+                                                l10n.defaultFont,
                                             textAlign: TextAlign.end,
                                             style: TextStyle(
-                                              color: mdGrey400,
+                                              color: colorNeutralDark,
                                               fontSize: 12.sp,
                                             ),
                                             overflow: TextOverflow.ellipsis,
@@ -417,7 +418,7 @@ class BadgeTextInputField extends StatelessWidget {
                                         Icon(
                                           Icons.arrow_drop_down,
                                           size: 20,
-                                          color: mdGrey400,
+                                          color: colorNeutralDark,
                                         ),
                                       ],
                                     ),
