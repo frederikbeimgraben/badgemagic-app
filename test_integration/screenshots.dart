@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:badgemagic/view/widgets/draw_badge.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/vector_view.dart';
+import 'package:badgemagic/view/widgets/save_badge_card.dart';
+import 'package:badgemagic/view/widgets/saved_badge_preview.dart';
 import 'package:extended_text_field/extended_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,20 +142,9 @@ void main() async {
       await tester.pumpAndSettle();
       await binding.takeScreenshot('5_saved_badges');
 
-      final playButton = find
-          .byWidgetPredicate(
-            (widget) =>
-                widget is IconButton &&
-                widget.icon is Image &&
-                (widget.icon as Image).image is AssetImage &&
-                ((widget.icon as Image).image as AssetImage).assetName ==
-                    "assets/icons/t_play.png",
-          )
-          .at(1);
-      await tester.tap(playButton);
-      await tester.pumpAndSettle();
-      final badgeSwitch = find.byType(Switch).at(1);
-      await tester.tap(badgeSwitch);
+      await tester.tap(find.byType(SavedBadgePreview).at(1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.longPress(find.byType(SaveBadgeCard).at(1));
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 5));

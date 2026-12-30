@@ -128,7 +128,7 @@ void main() {
 
   Future<void> startUsbTransfer(WidgetTester tester) async {
     await pumpHome(tester);
-    await tester.tap(find.text('Transfer'));
+    await tester.tap(find.text('Send to badge'));
     await settle(tester);
     await tester.tap(find.byIcon(Icons.usb));
     await settle(tester);

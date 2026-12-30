@@ -202,7 +202,8 @@ void main() {
   }
 
   final dialog = find.byType(AlertDialog);
-  final transfer = find.widgetWithText(TextButton, 'Transfer');
+  final transfer = find.descendant(
+      of: dialog, matching: find.widgetWithText(TextButton, 'Send'));
 
   Future<void> search(WidgetTester tester,
       {String button = 'Send', double width = 360}) async {

@@ -161,7 +161,7 @@ void main() {
   testWidgets('ignores a second save while one runs', (tester) async {
     await openEditor(tester);
     final save = tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+        .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Save'))
         .onPressed!;
     save();
     save();
@@ -179,7 +179,7 @@ void main() {
     await openEditor(tester);
     // A message covers the button, so press it without a tap.
     tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+        .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Save'))
         .onPressed!();
     await tester.pump();
     await tester.tap(find.byType(BackButton));

@@ -1,77 +1,72 @@
-import 'dart:math' as math;
-
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/localization_service.dart';
-import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
-import 'package:provider/provider.dart';
+import 'package:material_ui/material_ui.dart';
 
+/// The red main button "Send to badge" with an outlined "Save" beside it.
 class BadgeActionButtons extends StatelessWidget {
-  final Future<void> Function() onSave;
-  final Future<void> Function() onTransfer;
+  final VoidCallback onSend;
+
+  /// Leaves out the save button if null.
+  final VoidCallback? onSave;
+
+  /// Replaces the text of the main button.
+  final String? sendLabel;
 
   const BadgeActionButtons({
     super.key,
-    required this.onSave,
-    required this.onTransfer,
+    required this.onSend,
+    this.onSave,
+    this.sendLabel,
   });
-
-  Widget _actionButton({
-    required String label,
-    required Future<void> Function() onTap,
-  }) {
-    final double height = math.min(50.h, 54.0);
-    return SizedBox(
-      height: height,
-      child: FilledButton.tonal(
-        onPressed: onTap,
-        style: FilledButton.styleFrom(
-          backgroundColor: colorSurfaceMuted,
-          foregroundColor: colorTextStrong,
-          elevation: 0,
-          textStyle: TextStyle(
-            fontSize: 14.sp,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.3,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.medium.r),
-          ),
-        ),
-        child: Text(label),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    return Consumer<AnimationBadgeProvider>(
-      builder: (context, animationProvider, _) {
-        final isSpecial = animationProvider.isSpecialAnimationSelected();
-        return Row(
-          children: [
-            if (!isSpecial) ...[
-              Expanded(
-                child: _actionButton(
-                  label: l10n.save,
-                  onTap: onSave,
-                ),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.medium.r),
+    );
+    final textStyle = TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w600);
+    const minimumSize = Size(0, 48);
+    const padding = EdgeInsets.symmetric(horizontal: 8);
+    return Row(
+      children: [
+        if (onSave != null) ...[
+          Expanded(
+            flex: 2,
+            child: OutlinedButton(
+              onPressed: onSave,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colorTextStrong,
+                minimumSize: minimumSize,
+                padding: padding,
+                side: const BorderSide(color: colorTextSecondary),
+                shape: shape,
               ),
-              SizedBox(width: 24.w),
-            ],
-            Expanded(
-              child: _actionButton(
-                label: l10n.transferButton,
-                onTap: onTransfer,
-              ),
+              child: Text(l10n.save,
+                  style: textStyle, textAlign: TextAlign.center),
             ),
-          ],
-        );
-      },
+          ),
+          SizedBox(width: 12.w),
+        ],
+        Expanded(
+          flex: 3,
+          child: FilledButton(
+            onPressed: onSend,
+            style: FilledButton.styleFrom(
+              backgroundColor: colorPrimary,
+              foregroundColor: colorOnPrimary,
+              minimumSize: minimumSize,
+              padding: padding,
+              shape: shape,
+            ),
+            child: Text(sendLabel ?? l10n.sendToBadge,
+                style: textStyle, textAlign: TextAlign.center),
+          ),
+        ),
+      ],
     );
   }
 }
