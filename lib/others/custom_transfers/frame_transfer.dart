@@ -74,9 +74,65 @@ Message messageForBadge(Message message, {required int frameWidth}) {
   final frames = message.mode.index > Mode.laser.index
       ? badgeFrames(_sceneOf(message.mode))
       : _storedFrames(message, frameWidth);
-  if (frames == null) return message;
+  if (frames == null) return _withoutPaddingPage(message, frameWidth);
   return framesToMessage(frames, message.speed,
       frameWidth: frameWidth, flash: message.flash, marquee: message.marquee);
+}
+
+/// Text modes in which the open firmware shows a wide text page by page.
+const _pagedModes = {
+  Mode.up,
+  Mode.down,
+  Mode.fixed,
+  Mode.snowflake,
+  Mode.picture,
+  Mode.laser,
+};
+
+/// Removes the last page of a text if it only holds padding. Otherwise the open
+/// firmware would show an empty page after a text that nearly fills the badge.
+///
+/// An odd number of pages does not fill the last block of 8 columns, so these
+/// are sent twice. The badge then repeats the same pages. The manufacturer's
+/// firmware shows [manufacturerFrameWidth] columns per page and needs no change.
+Message _withoutPaddingPage(Message message, int frameWidth) {
+  if (frameWidth != openFirmwareFrameWidth ||
+      message.frameWidth != null ||
+      !_pagedModes.contains(message.mode) ||
+      message.text.join().isEmpty) {
+    return message;
+  }
+  final grid = hexStringToBool(message.text.join());
+  // A damaged file, whose rows have different lengths.
+  if (grid.last.length != grid.first.length) return message;
+  var pages = withoutPaddingPage(grid, frameWidth);
+  final width = pages.first.length;
+  if (width == grid.first.length) return message;
+
+  if (width == frameWidth) {
+    // The firmware only centers a text that has a single page.
+    final offset = centeredOffset(pages, frameWidth);
+    pages = [
+      for (final row in pages)
+        [
+          ...List.filled(offset, false),
+          ...row.take(frameWidth - offset),
+        ],
+    ];
+  }
+  if (width % 8 != 0) {
+    pages = [
+      for (final row in pages) [...row, ...row],
+    ];
+  }
+  return Message(
+    text: Converters.convertBitmapToLEDHex(boolToIntBitmap(pages), false),
+    flash: message.flash,
+    marquee: message.marquee,
+    speed: message.speed,
+    mode: message.mode,
+    animationIndex: message.animationIndex,
+  );
 }
 
 BadgeAnimation _sceneOf(Mode mode) {

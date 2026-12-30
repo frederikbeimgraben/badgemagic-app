@@ -4,6 +4,7 @@ class DownAnimation extends BadgeAnimation {
   @override
   void processAnimation(int badgeHeight, int badgeWidth, int animationIndex,
       List<List<bool>> processGrid, List<List<bool>> canvas) {
+    processGrid = withoutPaddingPage(processGrid, badgeWidth);
     int newWidth = processGrid[0].length;
     int newHeight = processGrid.length;
 
