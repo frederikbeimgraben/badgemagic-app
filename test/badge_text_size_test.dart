@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FontProvider fontProvider;
 
   setUp(() {
@@ -139,6 +140,7 @@ void main() {
   });
 
   test('Text size scales the selectable fonts and notifies once', () {
+    fontProvider.changeFont('Roboto');
     int notifications = 0;
     fontProvider.addListener(() => notifications++);
     final medium = fontProvider.selectedTextStyle.fontSize!;

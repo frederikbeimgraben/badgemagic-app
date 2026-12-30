@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
 import 'l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
@@ -44,6 +45,8 @@ Future<void> main() async {
     DeviceOrientation.portraitDown,
   ]);
 
+  LicenseRegistry.addLicense(_fontLicenses);
+
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider<InlineImageProvider>(
@@ -63,6 +66,19 @@ Future<void> main() async {
     ],
     child: const MyApp(),
   ));
+}
+
+/// The licenses of the fonts in `assets/fonts`, for the license page.
+Stream<LicenseEntry> _fontLicenses() async* {
+  final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+  for (final asset in manifest.listAssets()) {
+    final name = RegExp(r'^assets/fonts/licenses/(.+)-OFL\.txt$')
+        .firstMatch(asset)
+        ?.group(1);
+    if (name == null) continue;
+    yield LicenseEntryWithLineBreaks(
+        [name], await rootBundle.loadString(asset));
+  }
 }
 
 final ValueNotifier<Locale?> appLocale = ValueNotifier<Locale?>(null);

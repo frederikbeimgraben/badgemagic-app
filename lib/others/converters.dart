@@ -8,6 +8,7 @@ import 'package:badgemagic/others/clipart_image_processor.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/glyph_fitter.dart';
+import 'package:badgemagic/others/glyph_rasterizer.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/others/small_badge_font.dart';
 import 'package:badgemagic/providers/font_provider.dart';
@@ -134,29 +135,70 @@ class Converters {
       return matrixData['matrix'];
     }
 
-    // Render with spare rows, then choose the rows that show the whole glyph.
-    const rows = GlyphFitter.badgeRows * 3;
+    // Draw with spare rows, then choose the rows that show the whole glyph.
     const baseline = GlyphFitter.badgeRows * 2;
-    final matrixData = await renderTextToMatrix(char, style,
-        rows: rows,
-        baseline: baseline,
-        maxCols: 24,
-        inkThreshold: size.inkThreshold,
-        hasDescender: false);
     return GlyphFitter.cropToBadge(
-      matrixData['matrix'],
+      await _rasterize(char, style,
+          rows: GlyphFitter.badgeRows * 3,
+          baseline: baseline,
+          litCoverage: size == BadgeTextSize.small ? 0.45 : 0.5),
       baseline: baseline - 1,
       targetBaseline: (GlyphFitter.badgeRows + size.capHeight) ~/ 2 - 1,
     );
+  }
+
+  /// Draws [char] many times larger than on the badge and picks its LEDs.
+  Future<List<List<bool>>> _rasterize(String char, TextStyle style,
+      {required int rows,
+      required int baseline,
+      required double litCoverage}) async {
+    final cacheKey = '${style.fontFamily}-${style.fontSize}-$rows-$char';
+    if (_characterCache[cacheKey] case final cached?) return cached;
+
+    const scale = GlyphRasterizer.samplesPerLed;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: char,
+        style: style.copyWith(fontSize: style.fontSize! * scale),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    // One empty column on the left and two on the right.
+    final width = ((painter.width / scale).ceil() + 3) * scale;
+    final height = rows * scale;
+
+    final recorder = ui.PictureRecorder();
+    painter.paint(
+      Canvas(recorder),
+      Offset(
+        scale.toDouble(),
+        baseline * scale -
+            painter.computeDistanceToActualBaseline(TextBaseline.alphabetic),
+      ),
+    );
+    painter.dispose();
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width, height);
+    picture.dispose();
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    image.dispose();
+    if (data == null) {
+      throw Exception('Failed to convert image to byte data.');
+    }
+
+    final ink = List.generate(
+      height,
+      (y) => List.generate(
+          width, (x) => data.getUint8((y * width + x) * 4 + 3) / 255),
+    );
+    return _characterCache[cacheKey] =
+        GlyphRasterizer.toLeds(ink, litCoverage: litCoverage);
   }
 
   Future<Map<String, dynamic>> renderTextToMatrix(
     String message,
     TextStyle textStyle, {
     int rows = 11,
-    int? baseline,
-    int maxCols = 16,
-    int inkThreshold = 128,
     required bool hasDescender, // for characters like j, g, p, q, y
   }) async {
     final fontKey = getFontKey(
@@ -165,8 +207,7 @@ class Converters {
       textStyle.fontWeight ?? FontWeight.normal,
       textStyle.fontStyle == FontStyle.italic,
     );
-    final cacheKey =
-        '$fontKey-${textStyle.fontSize}-$rows-$inkThreshold-$message';
+    final cacheKey = '$fontKey-$message';
 
     if (_characterCache.containsKey(cacheKey)) {
       return {
@@ -187,7 +228,7 @@ class Converters {
     widthCheckPainter.layout();
     final rawWidth = widthCheckPainter.width;
 
-    final actualCols = (rawWidth / scale).ceil().clamp(1, maxCols);
+    final actualCols = (rawWidth / scale).ceil().clamp(1, 16);
 
     cols = actualCols;
 
@@ -224,7 +265,7 @@ class Converters {
     } else {
       offset = Offset(
         0,
-        (baseline ?? height - 1) -
+        (height - 1) -
             textPainter
                 .computeDistanceToActualBaseline(TextBaseline.alphabetic),
       );
@@ -254,7 +295,7 @@ class Converters {
           final int b = data[pixelIndex + 2];
           final int brightness = ((r + g + b) / 3).round();
 
-          matrix[row][col] = brightness < inkThreshold;
+          matrix[row][col] = brightness < 128;
         }
       }
     }
@@ -383,12 +424,16 @@ class Converters {
     if (message.isEmpty) return [];
 
     final fontProvider = GetIt.instance<FontProvider>();
-    final usingCustomFont = fontProvider.selectedFont != null;
+    final textSize = fontProvider.textSize;
 
-    List<String> hexStrings = usingCustomFont
-        ? await _processCustomFontMessage(
-            message, fontProvider.selectedTextStyle, fontProvider.textSize)
-        : await _processDefaultFont(message, fontProvider.textSize);
+    final List<String> hexStrings;
+    if (fontProvider.selectedFont != null) {
+      final style = fontProvider.selectedTextStyle;
+      await FontProvider.ensureLoaded(style);
+      hexStrings = await _processCustomFontMessage(message, style, textSize);
+    } else {
+      hexStrings = await _processDefaultFont(message, textSize);
+    }
 
     if (isInverted) {
       return _processInversion(hexStrings);

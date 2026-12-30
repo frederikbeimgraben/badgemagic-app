@@ -24,8 +24,7 @@ class PictureAnimation extends BadgeAnimation {
       currentPage = (animationIndex ~/ totalAnimationLength) % totalPages;
       startColOffset = currentPage * badgeWidth;
     } else {
-      int displayWidth = newWidth > badgeWidth ? badgeWidth : newWidth;
-      horizontalOffset = (badgeWidth - displayWidth) ~/ 2;
+      horizontalOffset = centeredOffset(processGrid, badgeWidth);
     }
 
     int frame = animationIndex % totalAnimationLength;
