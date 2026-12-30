@@ -26,8 +26,8 @@ runs:
         flutter pub get
         pod install --repo-update
 
-    - name: Build iOS IPA (No Code Signing for PRs)
-      if: ${{ github.event_name == 'pull_request' }}
+    - name: Build iOS IPA (No Code Signing for PRs and Forks)
+      if: ${{ github.event_name == 'pull_request' || github.repository != 'fossasia/badgemagic-app' }}
       shell: bash
       env:
         VERSION_NAME: ${{ inputs.VERSION_NAME }}
@@ -36,7 +36,7 @@ runs:
         flutter build ipa --no-codesign --build-name $VERSION_NAME --build-number $VERSION_CODE
 
     - name: Build iOS IPA (With Code Signing)
-      if: ${{ github.event_name == 'push' }}
+      if: ${{ github.event_name == 'push' && github.repository == 'fossasia/badgemagic-app' }}
       shell: bash
       env:
         VERSION_NAME: ${{ inputs.VERSION_NAME }}

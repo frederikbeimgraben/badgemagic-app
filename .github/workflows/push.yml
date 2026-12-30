@@ -18,8 +18,9 @@ jobs:
     permissions:
       contents: write
     outputs:
-      VERSION_NAME: ${{ steps.flutter-version.outputs.VERSION_NAME }}
-      VERSION_CODE: ${{ steps.flutter-version.outputs.VERSION_CODE }}
+      # Forks have no version branch and build with the default version.
+      VERSION_NAME: ${{ steps.flutter-version.outputs.VERSION_NAME || '1.0.0' }}
+      VERSION_CODE: ${{ steps.flutter-version.outputs.VERSION_CODE || '1' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -28,6 +29,7 @@ jobs:
         
       - name: Hydrate and Update Version
         id: flutter-version
+        if: ${{ github.repository == 'fossasia/badgemagic-app' }}
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -219,6 +221,7 @@ jobs:
   
   update-release:
     name: Update Draft Release
+    if: ${{ github.repository == 'fossasia/badgemagic-app' }}
     needs: [common, android, ios]
     runs-on: ubuntu-latest
     permissions:
@@ -317,6 +320,7 @@ jobs:
           path: build/linux/x64/release/bundle/
 
       - name: Push Debian Build to app branch
+        if: ${{ github.repository == 'fossasia/badgemagic-app' }}
         shell: bash
         run: |
           git config --global user.name "github-actions[bot]"
@@ -355,6 +359,7 @@ jobs:
           path: build/macos/Build/Products/Release/
 
       - name: Push macOS Build to app branch
+        if: ${{ github.repository == 'fossasia/badgemagic-app' }}
         shell: bash
         run: |
           git config --global user.name "github-actions[bot]"
@@ -397,6 +402,7 @@ jobs:
           path: build/windows/x64/runner/Release/
 
       - name: Push Windows Build to app branch
+        if: ${{ github.repository == 'fossasia/badgemagic-app' }}
         shell: bash
         run: |
           git config --global user.name "github-actions[bot]"
