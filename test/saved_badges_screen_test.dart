@@ -101,6 +101,17 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Selecting stops a playing preview', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(previews.at(0));
+    await settle(tester);
+    expect(find.byType(AnimationBadge), findsOneWidget);
+    await tester.longPress(cards.at(1));
+    await settle(tester);
+    expect(find.byType(AnimationBadge), findsNothing);
+    await close(tester);
+  });
+
   testWidgets('A ninth badge is refused with a message', (tester) async {
     await pumpScreen(tester, count: 9);
     tester.view.physicalSize = const Size(400, 3000);

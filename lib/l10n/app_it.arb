@@ -169,6 +169,8 @@
   "playPreview": "Riproduci anteprima",
   "speedLevel": "velocità {speed}",
   "shareBadge": "Condividi badge",
+  "shareAsFile": "Condividi come file",
+  "shareViaQrCode": "Condividi tramite codice QR",
   "insertClipart": "Inserisci clipart",
   "editClipart": "Modifica clipart",
   "badgeDeletedSuccessfully": "Badge eliminato con successo",

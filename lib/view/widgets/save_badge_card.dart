@@ -4,7 +4,6 @@ import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
-import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/utils/badge_description.dart';
 import 'package:badgemagic/view/home_screen.dart';
@@ -16,7 +15,6 @@ import 'package:badgemagic/view/widgets/send_to_badge.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 enum _BadgeAction { play, edit, rename, select, shareFile, shareQr, delete }
 
@@ -226,16 +224,12 @@ class SaveBadgeCard extends StatelessWidget {
   }
 
   void _rename(BuildContext context) {
-    final slots = context.read<BadgeSlotProvider>();
     showDialog<void>(
       context: context,
       builder: (_) => RenameBadgeDialog(
         currentFilename: badgeData.key,
         badgeData: badgeData,
-        refreshBadgesCallback: (renamedBadge) {
-          slots.renameSelection(badgeData.key, renamedBadge.key);
-          return refreshBadgesCallback(renamedBadge);
-        },
+        refreshBadgesCallback: refreshBadgesCallback,
       ),
     );
   }

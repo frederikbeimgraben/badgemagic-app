@@ -30,15 +30,18 @@ class BadgeActionButtons extends StatelessWidget {
     );
     final textStyle = TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w600);
     const minimumSize = Size(0, 48);
+    const padding = EdgeInsets.symmetric(horizontal: 8);
     return Row(
       children: [
         if (onSave != null) ...[
           Expanded(
+            flex: 2,
             child: OutlinedButton(
               onPressed: onSave,
               style: OutlinedButton.styleFrom(
                 foregroundColor: colorTextStrong,
                 minimumSize: minimumSize,
+                padding: padding,
                 side: const BorderSide(color: colorTextSecondary),
                 shape: shape,
               ),
@@ -49,13 +52,14 @@ class BadgeActionButtons extends StatelessWidget {
           SizedBox(width: 12.w),
         ],
         Expanded(
-          flex: 2,
+          flex: 3,
           child: FilledButton(
             onPressed: onSend,
             style: FilledButton.styleFrom(
               backgroundColor: colorPrimary,
               foregroundColor: colorOnPrimary,
               minimumSize: minimumSize,
+              padding: padding,
               shape: shape,
             ),
             child: Text(sendLabel ?? l10n.sendToBadge,

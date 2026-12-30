@@ -169,6 +169,8 @@
   "playPreview": "प्रीव्यू चलाएं",
   "speedLevel": "स्पीड {speed}",
   "shareBadge": "बैज शेयर करें",
+  "shareAsFile": "फ़ाइल के रूप में शेयर करें",
+  "shareViaQrCode": "QR कोड से शेयर करें",
   "insertClipart": "क्लिपआर्ट डालें",
   "editClipart": "क्लिपआर्ट एडिट करें",
   "badgeDeletedSuccessfully": "बैज डिलीट हो गया",

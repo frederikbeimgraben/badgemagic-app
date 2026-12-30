@@ -32,6 +32,8 @@ class _BadgeListViewState extends State<BadgeListView> {
           .showToast(l10n.selectionLimit(BadgeSlotProvider.maxSelectedBadges));
       return;
     }
+    // A preview cannot be stopped while badges are selected.
+    _playing = null;
     slots.toggleSelection(key);
   }
 
