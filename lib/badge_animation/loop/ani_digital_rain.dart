@@ -24,7 +24,7 @@ class DigitalRainAnimation extends LoopAnimation {
       for (int i = 0; i < length; i++) {
         final int y = (head - i) % frameCount;
         // The characters behind the head flicker.
-        final bool isGap = i > 1 && (y * 3 + stream + frame ~/ 2) % 3 == 0;
+        final bool isGap = i > 1 && (y + stream + frame ~/ 2) % 4 == 0;
         if (!isGap) LoopAnimation.light(canvas, x, y);
       }
     }

@@ -430,6 +430,11 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
     _currentAnimation.processAnimation(
         badgeHeight, badgeWidth, _animationIndex, newGrid, canvas);
+    // The text of the other animations is already inverted in newGrid.
+    if (_currentAnimation is LoopAnimation &&
+        isEffectActive(InvertLEDEffect())) {
+      LoopAnimation.invert(canvas);
+    }
 
     for (var effect in _currentEffect) {
       effect?.processEffect(_animationIndex, canvas, badgeHeight, badgeWidth);
@@ -461,7 +466,8 @@ class AnimationBadgeProvider extends ChangeNotifier {
     final BadgeAnimation animation = _currentAnimation;
     if (animation is LoopAnimation) {
       await customTransferLoopAnimation(
-          animation, sink, speedMap[selectedSpeed] ?? Speed.one);
+          animation, sink, speedMap[selectedSpeed] ?? Speed.one,
+          flash: flash, marquee: marquee, invert: invert);
       return null;
     }
     final int aniIndex = getAnimationIndex() ?? 0;
@@ -764,6 +770,9 @@ class AnimationBadgeProvider extends ChangeNotifier {
     if (animation is LoopAnimation) {
       await customTransferLoopAnimation(
           animation, capture, speedMap[speedLevel] ?? Speed.one,
+          flash: isEffectActive(FlashEffect()),
+          marquee: isEffectActive(MarqueeEffect()),
+          invert: isEffectActive(InvertLEDEffect()),
           skipAdapterCheck: true);
       return payload;
     }

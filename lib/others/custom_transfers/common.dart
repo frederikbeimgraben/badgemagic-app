@@ -44,18 +44,33 @@ Future<void> sendAnimationFrames({
   Speed speed = Speed.eight,
   bool skipAdapterCheck = false,
 }) async {
+  await sendAnimation(
+    label: label,
+    createManager: () => DataTransferManager(
+      Data(
+        messages:
+            frames.map((frame) => frameToMessage(frame, speed: speed)).toList(),
+      ),
+    ),
+    transferData: transferData,
+    skipAdapterCheck: skipAdapterCheck,
+  );
+}
+
+Future<void> sendAnimation({
+  required String label,
+  required DataTransferManager Function() createManager,
+  required Future<void> Function(DataTransferManager) transferData,
+  bool skipAdapterCheck = false,
+}) async {
   if (!skipAdapterCheck && !await checkAdapterState()) return;
 
   final logger = Logger();
   logger.i('Starting $label animation transfer...');
 
-  final Data data = Data(
-    messages:
-        frames.map((frame) => frameToMessage(frame, speed: speed)).toList(),
-  );
-
+  final DataTransferManager manager = createManager();
   try {
-    await transferData(DataTransferManager(data));
+    await transferData(manager);
     logger.i('$label animation transfer completed successfully!');
   } catch (e, st) {
     logger.e('$label animation transfer failed: $e\n$st');

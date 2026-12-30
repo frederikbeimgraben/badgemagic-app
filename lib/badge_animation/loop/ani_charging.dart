@@ -1,6 +1,6 @@
 import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
 
-/// A battery that fills up, with a flash in the middle.
+/// A battery that fills up, with a lightning bolt in the middle.
 class ChargingAnimation extends LoopAnimation {
   static const int _left = 2;
   static const int _right = 39;
@@ -52,7 +52,7 @@ class ChargingAnimation extends LoopAnimation {
     _drawBolt(canvas);
   }
 
-  /// Inverts the pixels of the flash, so that it shows on both the charged and
+  /// Inverts the pixels of the bolt, so that it shows on both the charged and
   /// the empty part of the battery.
   void _drawBolt(List<List<bool>> canvas) {
     final int left = (_left + _right + 1 - _bolt.first.length) ~/ 2;

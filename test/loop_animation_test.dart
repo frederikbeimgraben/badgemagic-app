@@ -1,4 +1,5 @@
 import 'package:badgemagic/badge_animation/loop/loop_animation.dart';
+import 'package:badgemagic/badge_effect/invert_led_effect.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
@@ -9,18 +10,20 @@ import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:universal_ble/universal_ble.dart';
 
-/// Reads a payload like the badge firmware does in its "animation" mode: the
-/// bitmap is cut into pieces of 44 columns, whatever is in them.
-List<List<List<bool>>> framesShownByBadge(List<int> payload) {
+/// Reads a payload like a badge does in its "animation" mode: the bitmap is cut
+/// into pieces of [frameWidth] columns, whatever is in them.
+List<List<List<bool>>> framesShownByBadge(List<int> payload,
+    {int frameWidth = 44}) {
   const int headerSize = 64;
   const int sizesOffset = 16;
   final int chunks = payload[sizesOffset] << 8 | payload[sizesOffset + 1];
   final int width = chunks * 8;
-  return List.generate((width / animationBadgeWidth).ceil(), (frame) {
+  return List.generate((width / frameWidth).ceil(), (frame) {
     return List.generate(animationBadgeHeight, (y) {
       return List.generate(animationBadgeWidth, (column) {
-        final int x = frame * animationBadgeWidth + column;
+        final int x = frame * frameWidth + column;
         if (x >= width) return false;
         final int byte =
             payload[headerSize + x ~/ 8 * animationBadgeHeight + y];
@@ -93,8 +96,80 @@ void main() {
           await provider.generateAnimationUsbPayload(BadgeMessageProvider(), 3);
 
       expect(payload![8], 0x25, reason: 'speed 2, mode "animation"');
-      expect(framesShownByBadge(payload).first, preview(animation, 0));
+      expect(framesShownByBadge(payload),
+          List.generate(animation.frameCount, (i) => preview(animation, i)));
     }
+  });
+
+  test('a badge with the manufacturer firmware gets frames of 48 columns',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    setupLocator();
+    addTearDown(GetIt.instance.reset);
+
+    Future<List<int>> payloadFor(
+        LoopAnimation animation, String? badgeName) async {
+      final manager = LoopAnimationTransferManager((frameWidth) =>
+          loopAnimationToMessage(animation, Speed.one, frameWidth: frameWidth));
+      manager.connectedDevice = BleDevice(deviceId: 'id', name: badgeName);
+      final chunks = await manager.generateDataChunk();
+      return chunks.expand((chunk) => chunk).toList();
+    }
+
+    for (final animation in animations) {
+      final frames =
+          List.generate(animation.frameCount, (i) => preview(animation, i));
+
+      expect(
+          framesShownByBadge(await payloadFor(animation, 'LSLED'),
+              frameWidth: 48),
+          frames);
+      for (final name in ['LED Badge Magic', 'My badge', null]) {
+        expect(framesShownByBadge(await payloadFor(animation, name)), frames);
+      }
+    }
+  });
+
+  test('effects are sent', () {
+    final animation = animations.first;
+    final data = Data(messages: [
+      loopAnimationToMessage(animation, Speed.one,
+          flash: true, marquee: true, invert: true)
+    ]);
+    final payload = DataToByteArrayConverter()
+        .convert(data)
+        .expand((chunk) => chunk)
+        .toList();
+    final inverted = preview(animation, 0);
+    LoopAnimation.invert(inverted);
+
+    expect(payload.sublist(6, 8), [1, 1]);
+    expect(framesShownByBadge(payload).first, inverted);
+  });
+
+  testWidgets('the preview follows the speed dial and the invert effect',
+      (tester) async {
+    final provider = AnimationBadgeProvider();
+    final snake = animations.singleWhere((a) => a.label == 'Snake');
+    provider.calculateDuration(8);
+    provider.setAnimationMode(snake);
+
+    await tester.pump(const Duration(milliseconds: 5 * 125));
+    expect(provider.getPaintGrid(), preview(snake, 4));
+
+    provider.calculateDuration(1);
+    await tester.pump(const Duration(milliseconds: 999));
+    expect(provider.getPaintGrid(), preview(snake, 4));
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(provider.getPaintGrid(), preview(snake, 5));
+
+    provider.addEffect(InvertLEDEffect());
+    await tester.pump(const Duration(seconds: 1));
+    final inverted = preview(snake, 6);
+    LoopAnimation.invert(inverted);
+    expect(provider.getPaintGrid(), inverted);
+
+    provider.dispose();
   });
 
   test('the preview runs at the speed of the badge', () {

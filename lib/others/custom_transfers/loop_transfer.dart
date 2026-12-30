@@ -6,48 +6,95 @@ import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
-import 'package:logger/logger.dart';
+
+/// Columns per frame in the "animation" mode of the open badge firmware.
+const int openFirmwareFrameWidth = animationBadgeWidth;
+
+/// Columns per frame in the "animation" mode of the manufacturer's firmware.
+/// The last 4 do not fit on the display.
+const int manufacturerFrameWidth = 48;
+
+/// Bluetooth name of badges with the manufacturer's firmware.
+const String manufacturerBadgeName = 'LSLED';
+
+int frameWidthForBadge(String? bluetoothName) =>
+    bluetoothName?.trim().toUpperCase() == manufacturerBadgeName
+        ? manufacturerFrameWidth
+        : openFirmwareFrameWidth;
 
 /// Puts all frames of [animation] side by side into one message.
 ///
 /// In its "animation" mode, the badge cuts the bitmap of a message into pieces
-/// as wide as its display and shows them one after the other. This allows more
-/// than the 8 frames that fit into the 8 messages of a transfer, and plays them
-/// faster than messages in "fixed" mode, which stay for 44 steps each.
-Message loopAnimationToMessage(LoopAnimation animation, Speed speed) {
-  final List<List<bool>> strip = blankFrame(animationBadgeHeight, 0)
-      .map((row) => row.toList(growable: true))
-      .toList();
+/// of [frameWidth] columns and shows them one after the other. This allows more
+/// than the 8 frames that fit into the 8 messages of a transfer. It also plays
+/// them faster than messages in "fixed" mode.
+Message loopAnimationToMessage(
+  LoopAnimation animation,
+  Speed speed, {
+  int frameWidth = openFirmwareFrameWidth,
+  bool flash = false,
+  bool marquee = false,
+  bool invert = false,
+}) {
+  assert(animation.frameCount.isEven, 'See LoopAnimation.frameCount');
+  final strip = List.generate(animationBadgeHeight, (_) => <bool>[]);
   for (int i = 0; i < animation.frameCount; i++) {
     final List<List<bool>> frame = blankFrame();
     animation.drawFrame(i, frame);
+    if (invert) LoopAnimation.invert(frame);
     for (int y = 0; y < animationBadgeHeight; y++) {
-      strip[y].addAll(frame[y]);
+      strip[y]
+        ..addAll(frame[y])
+        ..addAll(List.filled(frameWidth - animationBadgeWidth, false));
     }
   }
   return Message(
     text: Converters.convertBitmapToLEDHex(boolToIntBitmap(strip), false),
     mode: Mode.animation,
     speed: speed,
+    flash: flash,
+    marquee: marquee,
   );
+}
+
+/// Creates the data once the badge is connected, because the width of a frame
+/// depends on its firmware. Over USB the firmware is unknown, and the badge is
+/// taken for one with the open firmware.
+class LoopAnimationTransferManager extends DataTransferManager {
+  final Message Function(int frameWidth) createMessage;
+
+  LoopAnimationTransferManager(this.createMessage)
+      : super(Data(messages: [createMessage(openFirmwareFrameWidth)]));
+
+  @override
+  Future<List<List<int>>> generateDataChunk() async {
+    final int frameWidth = frameWidthForBadge(connectedDevice?.name);
+    return converter.convert(Data(messages: [createMessage(frameWidth)]));
+  }
 }
 
 Future<void> customTransferLoopAnimation(
   LoopAnimation animation,
   Future<void> Function(DataTransferManager) transferData,
   Speed speed, {
+  bool flash = false,
+  bool marquee = false,
+  bool invert = false,
   bool skipAdapterCheck = false,
-}) async {
-  if (!skipAdapterCheck && !await checkAdapterState()) return;
-
-  final logger = Logger();
-  logger.i('Starting ${animation.label} animation transfer...');
-
-  final Data data = Data(messages: [loopAnimationToMessage(animation, speed)]);
-  try {
-    await transferData(DataTransferManager(data));
-    logger.i('${animation.label} animation transfer completed successfully!');
-  } catch (e, st) {
-    logger.e('${animation.label} animation transfer failed: $e\n$st');
-  }
+}) {
+  return sendAnimation(
+    label: animation.label,
+    createManager: () => LoopAnimationTransferManager(
+      (frameWidth) => loopAnimationToMessage(
+        animation,
+        speed,
+        frameWidth: frameWidth,
+        flash: flash,
+        marquee: marquee,
+        invert: invert,
+      ),
+    ),
+    transferData: transferData,
+    skipAdapterCheck: skipAdapterCheck,
+  );
 }

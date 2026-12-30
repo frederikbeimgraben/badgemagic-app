@@ -4,10 +4,10 @@ import 'package:badgemagic/badge_animation/animation_abstract.dart';
 ///
 /// The badge firmware has no code for these animations. The app sends all
 /// frames as one bitmap and lets the badge play it in its "animation" mode, so
-/// a frame must depend on nothing but its number: the preview then shows
-/// exactly the frames that are sent.
+/// a frame must depend on nothing but its number: the preview then shows the
+/// frames that are sent.
 abstract class LoopAnimation extends BadgeAnimation {
-  /// Steps for which the firmware shows each frame in its "animation" mode.
+  /// Steps for which the open badge firmware shows each frame in its "animation" mode.
   static const int _stepsPerFrame = 5;
   static const int _slowestStepMicroseconds = 200000;
   static const int _speedLevels = 8;
@@ -17,7 +17,7 @@ abstract class LoopAnimation extends BadgeAnimation {
 
   /// Number of frames before the animation repeats.
   ///
-  /// It must be even: the badge stores bitmaps in blocks of 8 columns, and an
+  /// It must be even for the open badge firmware: the badge stores bitmaps in blocks of 8 columns, and an
   /// odd number of 44 column frames does not fill the last block. The badge
   /// would show the rest of that block as an extra, nearly empty frame.
   int get frameCount;
@@ -26,7 +26,7 @@ abstract class LoopAnimation extends BadgeAnimation {
   /// [canvas].
   void drawFrame(int frame, List<List<bool>> canvas);
 
-  /// Time for which the badge shows a frame at [speedLevel], from 1 to 8.
+  /// Time for which the open badge firmware shows a frame at [speedLevel], from 1 to 8.
   static Duration frameDuration(int speedLevel) {
     final int level = speedLevel.clamp(1, _speedLevels) - 1;
     const int stepReduction = _slowestStepMicroseconds ~/ _speedLevels;
@@ -48,6 +48,14 @@ abstract class LoopAnimation extends BadgeAnimation {
       row.fillRange(0, row.length, false);
     }
     drawFrame(animationIndex % frameCount, canvas);
+  }
+
+  static void invert(List<List<bool>> canvas) {
+    for (final row in canvas) {
+      for (int x = 0; x < row.length; x++) {
+        row[x] = !row[x];
+      }
+    }
   }
 
   /// Lights a pixel, unless it is outside of the [canvas].
