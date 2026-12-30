@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/others/badge_emojis.dart';
+import 'package:badgemagic/others/emoji_input_formatter.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
@@ -158,10 +160,6 @@ class BadgeTextInputField extends StatelessWidget {
 
   static int _getCharWidth(String char) => _charLedWidths[char] ?? 8;
 
-  static final RegExp _emojiRegex = RegExp(
-    r'(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\udc00-\udfff]|\ud83d[\udc00-\udfff]|\ud83e[\udc00-\udfff]|[\uFE00-\uFE0F])',
-  );
-
   @override
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
@@ -178,23 +176,10 @@ class BadgeTextInputField extends StatelessWidget {
           smartQuotesType: SmartQuotesType.disabled,
           smartDashesType: SmartDashesType.disabled,
           inputFormatters: [
-            TextInputFormatter.withFunction((oldValue, newValue) {
-              if (_emojiRegex.hasMatch(newValue.text)) {
-                final strippedText = newValue.text.replaceAll(_emojiRegex, ' ');
-                ToastUtils().showToast(l10n.notSupportedEmojis);
-                final newSelectionOffset = math.min(
-                  newValue.selection.baseOffset,
-                  strippedText.length,
-                );
-                return TextEditingValue(
-                  text: strippedText,
-                  selection: TextSelection.collapsed(
-                    offset: math.max(0, newSelectionOffset),
-                  ),
-                );
-              }
-              return newValue;
-            }),
+            EmojiInputFormatter(
+              onUnsupported: () =>
+                  ToastUtils().showToast(l10n.notSupportedEmojis),
+            ),
             TextInputFormatter.withFunction((oldValue, newValue) {
               if (!isAnimationMode) return newValue;
               if (newValue.text.length <= oldValue.text.length) {
@@ -226,6 +211,10 @@ class BadgeTextInputField extends StatelessWidget {
                       currentFrame[i + 3] == ']') {
                     itemWidth = 12;
                     itemLen = 4;
+                  } else if (BadgeEmojis.matchAt(currentFrame, i)
+                      case final match?) {
+                    itemWidth = (match.emoji.rows?.first.length ?? 10) + 2;
+                    itemLen = match.length;
                   } else {
                     itemWidth = _getCharWidth(currentFrame[i]);
                     itemLen = 1;

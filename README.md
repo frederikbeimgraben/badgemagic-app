@@ -67,6 +67,7 @@ The project is based on the work of [Nilhcem](https://github.com/Nilhcem) and ha
 3. **Effects**: Apply visual effects like flash, invert, or marquee
 4. **Preview**: See your badge in real-time on the virtual LED display
 5. **Save**: Store your creation with a custom name for future use
+6. **Emojis**: Pick one from the panel or type it with your keyboard. To add a new one, draw it in [`lib/others/badge_emojis.dart`](lib/others/badge_emojis.dart)
 
 ### Drawing Badges
 1. **Shape Tools**: Choose from freehand, square, rectangle, circle, or triangle

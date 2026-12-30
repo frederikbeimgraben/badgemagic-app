@@ -268,6 +268,26 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('Emojis can be picked and typed', (tester) async {
+    await pumpHome(tester);
+    await openPicker(tester);
+    final emoji = find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == '😀');
+    await tester.tap(emoji);
+    await tester.tap(emoji);
+    await settle(tester);
+    expect(images.getController().text, '😀😀');
+    expect(find.byType(BadgeClipartPicker), findsOneWidget);
+
+    // A typed emoji sends the same LEDs as the clipart it stands for.
+    final index = images.vectors.indexOf('assets/vectors/clip_thumb_up.SVG');
+    await tester.runAsync(() async {
+      expect(await Converters().messageTohex('A👍B', false),
+          await Converters().messageTohex('A<<$index>>B', false));
+    });
+    await closeApp(tester);
+  });
+
   testWidgets('Picker fits on a small screen', (tester) async {
     await pumpHome(tester, screen: const Size(320, 480));
     await openPicker(tester);

@@ -131,14 +131,18 @@ class InlineImageProvider extends ChangeNotifier {
       index = key[1];
     }
     logger.d('Inserting image at index: $index');
-    String placeholder = index < 10 ? '<<0$index>>' : '<<$index>>';
+    insertText(index < 10 ? '<<0$index>>' : '<<$index>>');
+  }
+
+  /// Inserts [text] at the cursor of the active text field.
+  void insertText(String text) {
     final target = activeFrameController ?? message;
     int cursorPos =
         target.selection.baseOffset == -1 ? 0 : target.selection.baseOffset;
     String beforeCursor = target.text.substring(0, cursorPos);
     String afterCursor = target.text.substring(cursorPos);
-    target.text = beforeCursor + placeholder + afterCursor;
+    target.text = beforeCursor + text + afterCursor;
     target.selection = TextSelection.fromPosition(
-        TextPosition(offset: cursorPos + placeholder.length));
+        TextPosition(offset: cursorPos + text.length));
   }
 }

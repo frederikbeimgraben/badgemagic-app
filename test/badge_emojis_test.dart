@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:badgemagic/others/badge_emojis.dart';
+import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/others/emoji_input_formatter.dart';
+import 'package:badgemagic/providers/service_locator.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final drawings = [...BadgeEmojis.smileys, ...BadgeEmojis.objects];
+
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    setupLocator();
+  });
+
+  test('Every drawing fits on the badge', () {
+    for (final emoji in drawings) {
+      final name = emoji.characters.first;
+      final rows = emoji.rows!;
+      expect(rows.length, inInclusiveRange(1, 11), reason: name);
+      expect(rows.first.length, inInclusiveRange(1, 44), reason: name);
+      for (final row in rows) {
+        expect(row, matches(RegExp(r'^[#.]+$')), reason: name);
+        expect(row, hasLength(rows.first.length), reason: name);
+      }
+      expect(rows.join(), contains('#'), reason: name);
+    }
+  });
+
+  test('Every emoji is listed once and can be typed', () {
+    final all = [...drawings, ...BadgeEmojis.cliparts];
+    final characters = all.expand((emoji) => emoji.characters).toList();
+    expect(characters.toSet(), hasLength(characters.length));
+    for (final emoji in all) {
+      for (final character in emoji.characters) {
+        final match = BadgeEmojis.matchAt(character, 0);
+        expect(match?.emoji, same(emoji), reason: character);
+        expect(match?.length, character.length, reason: character);
+      }
+    }
+  });
+
+  test('Every mapped clipart exists', () {
+    for (final emoji in BadgeEmojis.cliparts) {
+      expect(File(emoji.asset!).existsSync(), isTrue, reason: emoji.asset);
+    }
+  });
+
+  test('Skin tones are ignored', () {
+    expect(BadgeEmojis.supports('👍🏽'), isTrue);
+    expect(BadgeEmojis.supports('👨‍👩‍👧'), isFalse);
+  });
+
+  group('EmojiInputFormatter', () {
+    late int warnings;
+    TextEditingValue type(String text, {int? cursor}) =>
+        EmojiInputFormatter(onUnsupported: () => warnings++).formatEditUpdate(
+          TextEditingValue.empty,
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: cursor ?? text.length),
+          ),
+        );
+
+    setUp(() => warnings = 0);
+
+    test('keeps supported emojis', () {
+      expect(type('Hi 😀❤️👍🏽').text, 'Hi 😀❤️👍🏽');
+      expect(warnings, 0);
+    });
+
+    test('replaces unsupported emojis and keeps the cursor in place', () {
+      final value = type('a👨‍👩‍👧b😀', cursor: 'a👨‍👩‍👧b'.length);
+      expect(value.text, 'a b😀');
+      expect(value.selection.baseOffset, 'a b'.length);
+      expect(warnings, 1);
+    });
+  });
+
+  group('Converters', () {
+    test('sends the drawing of a typed emoji', () async {
+      // ❗ is 3 LEDs wide and gets a dark column on each side.
+      expect(await Converters().messageTohex('❗', false),
+          ['7070707070202000707000']);
+    });
+
+    test('puts emojis on their own animation frames', () async {
+      final frames = await Converters().messageTohex('😀|❤️', false);
+      expect(frames, hasLength(12));
+      final heart = await Converters().messageTohex('❤️', false);
+      expect(frames.skip(6).take(heart.length), heart);
+    });
+  });
+}

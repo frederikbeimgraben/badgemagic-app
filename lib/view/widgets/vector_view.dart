@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/others/badge_emojis.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:flutter/foundation.dart';
@@ -73,6 +76,7 @@ class _VectorGridViewState extends State<VectorGridView> {
   late final ScrollController _scrollController;
   late final TextEditingController _messageController;
   Set<int> _selectedIndices = {};
+  Set<BadgeEmoji> _selectedEmojis = {};
 
   static final RegExp _placeholderRegExp = RegExp(r'<<(\d+)>>');
 
@@ -90,9 +94,12 @@ class _VectorGridViewState extends State<VectorGridView> {
         .allMatches(_messageController.text)
         .map((m) => int.parse(m.group(1)!))
         .toSet();
-    if (!setEquals(indices, _selectedIndices)) {
+    final emojis = BadgeEmojis.findAll(_messageController.text);
+    if (!setEquals(indices, _selectedIndices) ||
+        !setEquals(emojis, _selectedEmojis)) {
       setState(() {
         _selectedIndices = indices;
+        _selectedEmojis = emojis;
       });
     }
   }
@@ -146,9 +153,15 @@ class _VectorGridViewState extends State<VectorGridView> {
         return pathFor(a).compareTo(pathFor(b));
       });
 
+    // The new faces follow the face cliparts, which are the first group.
+    final faceKeys =
+        defaultKeys.where((key) => _groupRank(pathFor(key)).first == 0);
     final keys = <dynamic>[
       ...savedKeys,
-      ...defaultKeys,
+      ...faceKeys,
+      ...BadgeEmojis.smileys,
+      ...defaultKeys.skip(faceKeys.length),
+      ...BadgeEmojis.objects,
     ];
 
     return LayoutBuilder(
@@ -191,37 +204,34 @@ class _VectorGridViewState extends State<VectorGridView> {
 
             final imageKey = keys[index - 1];
 
+            if (imageKey is BadgeEmoji) {
+              return _PickerTile(
+                isSelected: _selectedEmojis.contains(imageKey),
+                onTap: () =>
+                    widget.editor.insertText(imageKey.characters.first),
+                child: Semantics(
+                  label: imageKey.characters.first,
+                  child: CustomPaint(
+                    size: Size.infinite,
+                    painter: _LedPainter(imageKey.rows!),
+                  ),
+                ),
+              );
+            }
+
             final imageBytes = inlineImageProvider.imageCache[imageKey];
 
             if (imageBytes == null) {
               return const SizedBox.shrink();
             }
 
-            final bool isSelected =
-                _selectedIndices.contains(_indexForKey(imageKey));
-
-            return GestureDetector(
-              onTap: () {
-                widget.editor.insertInlineImage(imageKey);
-              },
-              child: Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.small),
-                  side: isSelected
-                      ? BorderSide(color: colorTextSecondary, width: 2)
-                      : BorderSide.none,
-                ),
-                surfaceTintColor: colorSurface,
-                color: isSelected ? colorBorder : colorSurface,
-                elevation: isSelected ? 4 : 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(2.0),
-                  child: Image.memory(
-                    imageBytes,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.none,
-                  ),
-                ),
+            return _PickerTile(
+              isSelected: _selectedIndices.contains(_indexForKey(imageKey)),
+              onTap: () => widget.editor.insertInlineImage(imageKey),
+              child: Image.memory(
+                imageBytes,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.none,
               ),
             );
           },
@@ -229,4 +239,70 @@ class _VectorGridViewState extends State<VectorGridView> {
       },
     );
   }
+}
+
+class _PickerTile extends StatelessWidget {
+  final bool isSelected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _PickerTile({
+    required this.isSelected,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Card(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.small),
+          side: isSelected
+              ? BorderSide(color: colorTextSecondary, width: 2)
+              : BorderSide.none,
+        ),
+        surfaceTintColor: colorSurface,
+        color: isSelected ? colorBorder : colorSurface,
+        elevation: isSelected ? 4 : 2,
+        child: Padding(
+          padding: const EdgeInsets.all(2.0),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Draws the rows of a [BadgeEmoji], centered and as large as they fit.
+class _LedPainter extends CustomPainter {
+  final List<String> rows;
+
+  const _LedPainter(this.rows);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final columns = rows.first.length;
+    final cell = size.shortestSide / math.max(columns, rows.length);
+    final left = (size.width - columns * cell) / 2;
+    final top = (size.height - rows.length * cell) / 2;
+    final path = Path();
+    for (int y = 0; y < rows.length; y++) {
+      for (int x = 0; x < columns; x++) {
+        if (rows[y][x] != '#') continue;
+        path.addRect(
+            Rect.fromLTWH(left + x * cell, top + y * cell, cell, cell));
+      }
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.black
+        ..isAntiAlias = false,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LedPainter oldDelegate) => oldDelegate.rows != rows;
 }
