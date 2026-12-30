@@ -5,10 +5,6 @@ class GlyphRasterizer {
   /// Columns and rows that are drawn for each LED.
   static const int samplesPerLed = 16;
 
-  /// Share of an LED that has to be covered for it to light up. It is below
-  /// one half, so that strokes a little thinner than an LED do not break up.
-  static const double _litCoverage = 0.45;
-
   /// Widths to try, relative to the outline. The original comes first, because
   /// it wins if another one is no better.
   static const List<double> _widths = [1, 0.97, 1.03, 0.94, 1.06];
@@ -22,7 +18,11 @@ class GlyphRasterizer {
   /// match the LEDs best. Otherwise a stroke between two columns would be lit
   /// in both or in none of them. Every separate part of the character lights at
   /// least one LED, so that small ones like the dots of an umlaut stay visible.
-  static List<List<bool>> toLeds(List<List<double>> ink) {
+  ///
+  /// [litCoverage] is the share of an LED that has to be covered for it to light
+  /// up. Below one half, strokes a little thinner than an LED do not break up.
+  static List<List<bool>> toLeds(List<List<double>> ink,
+      {double litCoverage = 0.5}) {
     final sums = [
       for (int y = 0; y < ink.length; y += samplesPerLed)
         _runningSums(ink.sublist(y, y + samplesPerLed)),
@@ -34,7 +34,7 @@ class GlyphRasterizer {
     for (final width in _widths) {
       for (int shift = 0; shift < samplesPerLed; shift++) {
         final coverage = [for (final row in sums) _coverage(row, shift, width)];
-        final error = _error(coverage);
+        final error = _error(coverage, litCoverage);
         if (error < leastError) {
           leastError = error;
           best = coverage;
@@ -44,7 +44,7 @@ class GlyphRasterizer {
       }
     }
     final leds = [
-      for (final row in best) [for (final value in row) value >= _litCoverage],
+      for (final row in best) [for (final value in row) value >= litCoverage],
     ];
     for (final part in _separateParts(ink)) {
       _showPart(
@@ -92,12 +92,12 @@ class GlyphRasterizer {
   }
 
   /// How far the LEDs are from being either fully covered or empty.
-  static double _error(List<List<double>> coverage) {
+  static double _error(List<List<double>> coverage, double litCoverage) {
     double error = 0;
     for (final row in coverage) {
       for (final value in row) {
-        error += value >= _litCoverage
-            ? (1 - value) * _litCoverage / (1 - _litCoverage)
+        error += value >= litCoverage
+            ? (1 - value) * litCoverage / (1 - litCoverage)
             : value;
       }
     }

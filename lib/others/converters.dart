@@ -139,7 +139,9 @@ class Converters {
     const baseline = GlyphFitter.badgeRows * 2;
     return GlyphFitter.cropToBadge(
       await _rasterize(char, style,
-          rows: GlyphFitter.badgeRows * 3, baseline: baseline),
+          rows: GlyphFitter.badgeRows * 3,
+          baseline: baseline,
+          litCoverage: size == BadgeTextSize.small ? 0.45 : 0.5),
       baseline: baseline - 1,
       targetBaseline: (GlyphFitter.badgeRows + size.capHeight) ~/ 2 - 1,
     );
@@ -147,7 +149,9 @@ class Converters {
 
   /// Draws [char] many times larger than on the badge and picks its LEDs.
   Future<List<List<bool>>> _rasterize(String char, TextStyle style,
-      {required int rows, required int baseline}) async {
+      {required int rows,
+      required int baseline,
+      required double litCoverage}) async {
     final cacheKey = '${style.fontFamily}-${style.fontSize}-$rows-$char';
     if (_characterCache[cacheKey] case final cached?) return cached;
 
@@ -187,7 +191,8 @@ class Converters {
       (y) => List.generate(
           width, (x) => data.getUint8((y * width + x) * 4 + 3) / 255),
     );
-    return _characterCache[cacheKey] = GlyphRasterizer.toLeds(ink);
+    return _characterCache[cacheKey] =
+        GlyphRasterizer.toLeds(ink, litCoverage: litCoverage);
   }
 
   Future<Map<String, dynamic>> renderTextToMatrix(

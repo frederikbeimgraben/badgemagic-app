@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/converters.dart';
@@ -105,6 +107,32 @@ void main() {
         final dots = (await render(letter)).take(2).expand(runs);
         expect(dots, [1, 1], reason: '$font $letter');
       }
+    }
+  });
+
+  test('Capital letters of large text are 11 rows tall and even', () async {
+    fonts.changeTextSize(BadgeTextSize.large);
+    for (final font in fonts.availableFonts) {
+      fonts.changeFont(font);
+      final rows = await render('H');
+      final width = rows.map((row) => row.lastIndexOf(true) + 1).reduce(max);
+      for (final row in rows) {
+        final leds = row.take(width).toList();
+        expect(leds, contains(true), reason: font);
+        expect(leds, leds.reversed.toList(), reason: font);
+      }
+    }
+  });
+
+  test('The dot of a large i is separate from its stem', () async {
+    fonts.changeTextSize(BadgeTextSize.large);
+    for (final font in fonts.availableFonts) {
+      fonts.changeFont(font);
+      final rows = await render('i');
+      final first = rows.indexWhere((row) => row.contains(true));
+      expect(rows.skip(first).take(5).where((row) => !row.contains(true)),
+          isNotEmpty,
+          reason: font);
     }
   });
 }

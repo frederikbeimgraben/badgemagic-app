@@ -58,8 +58,17 @@ class FontProvider extends ChangeNotifier {
     'Lexend': (9.6, FontWeight.w400),
   };
 
-  /// Factor for the size of the large fonts, relative to the medium ones.
-  static const double _largeScale = 1.29;
+  /// Sizes of the large fonts. With these, capital letters are 11 rows tall and
+  /// their strokes match the LEDs best.
+  static const Map<String, double> _largeFonts = {
+    'Roboto': 15.1,
+    'Open Sans': 15.7,
+    'Lato': 15.3,
+    'Poppins': 15.8,
+    'Montserrat': 15.9,
+    'Orbitron': 15.5,
+    'Lexend': 15.6,
+  };
 
   /// The style for drawing the text on the badge.
   ///
@@ -75,8 +84,7 @@ class FontProvider extends ChangeNotifier {
       case BadgeTextSize.medium:
         return styleOf(font);
       case BadgeTextSize.large:
-        final medium = styleOf(font);
-        return medium.copyWith(fontSize: medium.fontSize! * _largeScale);
+        return styleOf(font, fontSize: _largeFonts[font]);
     }
   }
 
@@ -109,7 +117,8 @@ class FontProvider extends ChangeNotifier {
     final family = style.fontFamily;
     if (family == null || _loadedFamilies.contains(family)) return;
     try {
-      await GoogleFonts.pendingFonts();
+      // This also waits for the downloaded fonts of other pages.
+      await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 2));
     } catch (_) {
       // Another font could not be downloaded. The ones here are in the app.
     }
