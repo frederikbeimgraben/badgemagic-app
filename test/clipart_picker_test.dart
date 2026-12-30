@@ -292,6 +292,38 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('Typed emojis can be deleted one by one', (tester) async {
+    await pumpHome(tester);
+    final field = find.byType(BadgeTextInputField);
+    final drawings =
+        find.descendant(of: field, matching: find.byType(LedImage));
+    await tester.tap(field);
+    await settle(tester);
+
+    void type(String text) =>
+        tester.testTextInput.updateEditingValue(TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ));
+
+    type('A😀❤️');
+    await settle(tester);
+    expect(images.getController().text, 'A😀❤️');
+    expect(drawings, findsNWidgets(2));
+
+    // Keyboards remove a whole emoji with each backspace.
+    for (final (text, count) in [('A😀', 1), ('A', 0)]) {
+      type(text);
+      await settle(tester);
+      final controller = images.getController();
+      expect(controller.text, text);
+      expect(controller.selection.baseOffset, text.length);
+      expect(drawings, findsNWidgets(count));
+      expect(tester.takeException(), isNull);
+    }
+    await closeApp(tester);
+  });
+
   testWidgets('Picker fits on a small screen', (tester) async {
     await pumpHome(tester, screen: const Size(320, 480));
     await openPicker(tester);

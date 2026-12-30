@@ -60,6 +60,17 @@ void main() {
     });
   });
 
+  test('enlarge repeats every pixel in both directions', () {
+    expect(
+        ClipartImageProcessor.enlarge([
+          [1, 0],
+        ], 2),
+        [
+          [1, 1, 0, 0],
+          [1, 1, 0, 0],
+        ]);
+  });
+
   group('addClipartSideMargins', () {
     test('adds a blank column on each side', () {
       final image = [
