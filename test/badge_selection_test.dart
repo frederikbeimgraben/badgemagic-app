@@ -21,6 +21,7 @@ import 'package:universal_ble/universal_ble.dart';
 
 class _FakeBle extends UniversalBlePlatform {
   bool scanning = false;
+  int scanStarts = 0;
   final Set<String> unreachable = {};
   final Set<String> nextGen = {};
   final Set<String> failingWrites = {};
@@ -49,8 +50,10 @@ class _FakeBle extends UniversalBlePlatform {
 
   @override
   Future<void> startScan(
-          {ScanFilter? scanFilter, PlatformConfig? platformConfig}) async =>
-      scanning = true;
+      {ScanFilter? scanFilter, PlatformConfig? platformConfig}) async {
+    scanStarts++;
+    scanning = true;
+  }
 
   @override
   Future<void> stopScan() async {
@@ -436,7 +439,7 @@ void main() {
     await settle(tester, seconds: 4);
 
     expect(dialog, findsNothing);
-    expect(ble.scanning, isFalse);
+    expect(ble.scanStarts, 0);
   });
 
   testWidgets('Cancel in the list stops the search and sends nothing',
