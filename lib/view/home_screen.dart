@@ -136,7 +136,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
   /// State of the saved badge as last loaded, to notice unsaved changes.
   _EditorSnapshot? _savedSnapshot;
 
-  bool _isSaving = false;
+  final _isSaving = ValueNotifier(false);
 
   Timer? _debounceTimer;
 
@@ -343,7 +343,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
       animationProvider.isGifActive;
 
   Future<void> _confirmLeavingEditor() async {
-    if (_isSaving) return;
+    if (_isSaving.value) return;
     final hasText = inlineImageController.text.trim().isNotEmpty;
     final canSave = hasText && !_showsSpecialAnimation;
     final message = _showsSpecialAnimation
@@ -399,6 +399,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
   @override
   void dispose() {
+    _isSaving.dispose();
     _debounceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
@@ -477,9 +478,11 @@ class _BadgeEditorState extends State<_BadgeEditor>
         animationProvider,
         speedDialProvider,
         _fontProvider,
+        _isSaving,
       ]),
       builder: (context, child) => PopScope(
-        canPop: !_hasUnsavedChanges,
+        // The finished save closes the editor, so nothing else may do so.
+        canPop: !_isSaving.value && !_hasUnsavedChanges,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _confirmLeavingEditor();
         },
@@ -921,15 +924,15 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
   Future<void> _handleSave() async {
     // A second tap would close one screen too many.
-    if (_isSaving) return;
-    _isSaving = true;
+    if (_isSaving.value) return;
+    _isSaving.value = true;
     try {
       await _saveBadge();
     } catch (e, st) {
       debugPrint('Failed to save badge: $e\n$st');
       ToastUtils().showToast(l10n.couldNotSaveBadge);
     } finally {
-      _isSaving = false;
+      if (mounted) _isSaving.value = false;
     }
   }
 

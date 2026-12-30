@@ -175,6 +175,26 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('stays open while it saves', (tester) async {
+    await openEditor(tester);
+    // A message covers the button, so press it without a tap.
+    tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+        .onPressed!();
+    await tester.pump();
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(HomeScreen), findsOneWidget);
+    for (var i = 0;
+        i < 20 && find.byType(HomeScreen).evaluate().isNotEmpty;
+        i++) {
+      await settle(tester);
+    }
+    expect(find.text('open'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('discarding also restores the font', (tester) async {
     await openEditor(tester);
     final fonts = GetIt.instance<FontProvider>()..changeFont('Roboto');

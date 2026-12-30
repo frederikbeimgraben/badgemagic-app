@@ -87,6 +87,7 @@ void main() {
     await tester.pump();
     await tester.tapAt(const Offset(5, 5));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(SaveBadgeDialog), findsOneWidget);
 
     for (var i = 0;
