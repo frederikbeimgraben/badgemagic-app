@@ -220,6 +220,9 @@ class _BadgeEditorState extends State<_BadgeEditor>
             version: version,
             date: updateInfo['date'] as String? ?? '',
             downloadUrl: updateInfo['downloadUrl'] as String? ?? '',
+            // The same rule as in the settings, where the update starts.
+            offersBluetooth: updateInfo['hasOtaFirmware'] == true ||
+                (prefs.getBool('developer_mode') ?? false),
           );
         },
       );
@@ -1145,13 +1148,12 @@ class _BadgeEditorState extends State<_BadgeEditor>
                             ToastUtils().showErrorToast(l10n.transferFailed);
                             return;
                           }
-                          animProvider.setNgDeviceName(newName);
-
                           if (!await sendCmd(
                               NgCommand.saveCfg(), l10n.savedToFlash)) {
                             ToastUtils().showErrorToast(l10n.transferFailed);
                             return;
                           }
+                          animProvider.setNgDeviceName(newName);
                           await sendCmd(NgCommand.powerOff(), l10n.turnOff);
                           await animProvider.disconnectBadge();
 

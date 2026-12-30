@@ -22,6 +22,9 @@ class FirmwareUpdateDialog extends StatefulWidget {
   final FirmwareUpdateService service;
   final String downloadUrl;
 
+  /// Whether the update can be written over Bluetooth.
+  final bool offersBluetooth;
+
   const FirmwareUpdateDialog({
     super.key,
     required this.version,
@@ -29,6 +32,7 @@ class FirmwareUpdateDialog extends StatefulWidget {
     required this.releaseAssets,
     required this.service,
     required this.downloadUrl,
+    this.offersBluetooth = true,
   });
 
   @override
@@ -260,28 +264,29 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
                   onPressed: _startUsbFlash,
                   label: Text(l10n.flashViaUsb),
                 ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  foregroundColor: Colors.white,
+              if (widget.offersBluetooth)
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    if (_dontRemindAgain) {
+                      await _skipVersionPermanently(widget.version);
+                    }
+                    if (!context.mounted) return;
+                    GetIt.instance<FirmwareFlashState>().showUpdate = true;
+                    final navigator = Navigator.of(context)..pop();
+                    if (navigator.canPop()) {
+                      // Another screen covers the bottom bar.
+                      navigator.push(MaterialPageRoute<void>(
+                          builder: (_) => const SettingsScreen()));
+                    } else {
+                      GetIt.instance<MainNavigation>().open(AppPage.settings);
+                    }
+                  },
+                  child: Text(l10n.flashViaBLE),
                 ),
-                onPressed: () async {
-                  if (_dontRemindAgain) {
-                    await _skipVersionPermanently(widget.version);
-                  }
-                  if (!context.mounted) return;
-                  GetIt.instance<FirmwareFlashState>().showUpdate = true;
-                  final navigator = Navigator.of(context)..pop();
-                  if (navigator.canPop()) {
-                    // Another screen covers the bottom bar.
-                    navigator.push(MaterialPageRoute<void>(
-                        builder: (_) => const SettingsScreen()));
-                  } else {
-                    GetIt.instance<MainNavigation>().open(AppPage.settings);
-                  }
-                },
-                child: Text(l10n.flashViaBLE),
-              ),
             ],
           ],
         ));

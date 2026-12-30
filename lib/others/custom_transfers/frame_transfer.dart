@@ -97,6 +97,8 @@ List<List<List<bool>>>? _storedFrames(Message message, int frameWidth) {
     return null;
   }
   final strip = hexStringToBool(message.text.join());
+  // A damaged file, whose rows have different lengths.
+  if (strip.last.length != strip.first.length) return null;
   return [
     for (int start = 0;
         start + animationBadgeWidth <= strip.first.length;

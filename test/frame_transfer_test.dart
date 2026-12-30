@@ -192,11 +192,18 @@ void main() {
       expect(open.toJson(), framesToMessage(snake, Speed.two).toJson());
     });
 
-    test('an empty message does not end a transfer to several badges', () {
-      final empty = Message(
-          text: [], mode: Mode.animation, frameWidth: manufacturerFrameWidth);
-      expect(messageForBadge(empty, frameWidth: openFirmwareFrameWidth),
-          same(empty));
+    test('a damaged message does not end a transfer to several badges', () {
+      for (final text in [
+        <String>[],
+        [List.filled(48, '00').join()],
+      ]) {
+        final damaged = Message(
+            text: text,
+            mode: Mode.animation,
+            frameWidth: manufacturerFrameWidth);
+        expect(messageForBadge(damaged, frameWidth: openFirmwareFrameWidth),
+            same(damaged));
+      }
     });
 
     test('modes that no firmware knows are sent as frames', () {

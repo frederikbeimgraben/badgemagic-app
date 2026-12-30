@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 
 import 'utils/app_harness.dart';
@@ -275,6 +276,7 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
     }
 
+    SharedPreferences.setMockInitialValues({'developer_mode': true});
     GetIt.instance<FirmwareFlashState>().setAvailableUpdate(
         {'version': '9.9', 'date': '', 'hasOtaFirmware': true});
     await chooseBluetooth();

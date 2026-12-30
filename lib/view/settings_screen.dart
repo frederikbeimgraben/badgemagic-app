@@ -83,13 +83,6 @@ class SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _flash.addListener(_rebuild);
-    if (_flash.showUpdate) {
-      _flash.showUpdate = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final update = _updateKey.currentContext;
-        if (update != null) Scrollable.ensureVisible(update, alignment: 0.5);
-      });
-    }
     _setOrientation();
     _loadSecureConnectionSetting();
     _loadUsbSetting();
@@ -190,6 +183,14 @@ class SettingsScreenState extends State<SettingsScreen> {
       _developerMode = prefs.getBool(_developerModeKey) ?? false;
       _setUpdateMethods();
     });
+    // Developer mode adds entries above the update.
+    if (_flash.showUpdate) {
+      _flash.showUpdate = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final update = _updateKey.currentContext;
+        if (update != null) Scrollable.ensureVisible(update, alignment: 0.5);
+      });
+    }
   }
 
   Future<void> _saveSecureConnectionSetting(bool value) async {
