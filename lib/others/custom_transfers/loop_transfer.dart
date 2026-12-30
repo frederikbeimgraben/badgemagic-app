@@ -59,14 +59,16 @@ Message loopAnimationToMessage(
 class LoopAnimationTransferManager extends DataTransferManager {
   final Message Function(int frameWidth) createMessage;
 
+  /// [data] has the frames for the open firmware, whatever the badge is.
   LoopAnimationTransferManager(this.createMessage)
       : super(Data(messages: [createMessage(openFirmwareFrameWidth)]));
 
   int get _frameWidth {
     final bool isOpenFirmware = connectedDevice == null ||
         isNextGenBadge == true ||
-        // Early open firmware does not have the next-gen service.
-        connectedDevice?.name == openFirmwareBadgeName;
+        // In case the open firmware is too old for the next-gen service.
+        connectedDevice?.name?.trim().toLowerCase() ==
+            openFirmwareBadgeName.toLowerCase();
     return isOpenFirmware ? openFirmwareFrameWidth : manufacturerFrameWidth;
   }
 
