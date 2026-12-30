@@ -7,6 +7,7 @@ import 'package:badgemagic/view/widgets/gifview.dart';
 import 'package:get_it/get_it.dart';
 import 'package:badgemagic/view/widgets/animation_container.dart';
 import 'package:badgemagic/view/widgets/effects_container.dart';
+import 'package:badgemagic/view/widgets/loop_animation_items.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
@@ -254,6 +255,15 @@ class AnimationGridContent extends StatelessWidget {
             animationName: l10n.pacman,
             index: 9)
       ),
+      for (final item in loopAnimationItems(l10n))
+        (
+          item.label,
+          AniContainer(
+              key: ValueKey('ani_${item.index}'),
+              icon: item.icon,
+              animationName: item.label,
+              index: item.index)
+        ),
     ]..sort((a, b) => a.$1.toLowerCase().compareTo(b.$1.toLowerCase()));
 
     return Column(

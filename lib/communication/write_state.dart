@@ -54,11 +54,7 @@ class WriteState extends NormalBleState {
 
   @override
   Future<BleState?> processState() async {
-    final List<List<int>> dataChunks = await manager.generateDataChunk();
-    logger.d("Data to write: $dataChunks");
-
     final String deviceId = device.deviceId;
-    final int totalChunks = dataChunks.length;
     int currentChunkIndex = 0;
 
     double displayedProgress = 0.0;
@@ -96,6 +92,11 @@ class WriteState extends NormalBleState {
       if (!serviceExists) {
         throw Exception(l10n.noBLEServiceFound);
       }
+
+      manager.isNextGenBadge = verifiedNextGen;
+      final List<List<int>> dataChunks = await manager.generateDataChunk();
+      final int totalChunks = dataChunks.length;
+      logger.d("Data to write: $dataChunks");
 
       for (final List<int> chunk in dataChunks) {
         if (cancellation.isCancelled) {
