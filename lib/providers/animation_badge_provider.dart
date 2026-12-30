@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
+import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/others/globals.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
@@ -456,8 +457,9 @@ class AnimationBadgeProvider extends ChangeNotifier {
   }) async {
     final int selectedSpeed = speedDialProvider.getOuterValue();
     CompletedState? transferResult;
-    Future<void> sink(DataTransferManager manager) =>
-        badgeData.transferData(manager, context: context);
+    final cancellation = TransferCancellation.current;
+    Future<void> sink(DataTransferManager manager) => badgeData
+        .transferData(manager, context: context, cancellation: cancellation);
 
     if (isGifActive) {
       await customTransferGifAnimation(sink, _gifFrames!, selectedSpeed);

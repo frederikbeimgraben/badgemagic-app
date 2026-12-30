@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/main.dart';
+import 'package:badgemagic/view/widgets/badge_picker.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
@@ -862,6 +863,13 @@ class SettingsScreenState extends State<SettingsScreen> {
   Future<void> _handleStartFirmwareUpdate() async {
     if (_availableUpdate == null) return;
 
+    final device = await showBadgePickerDialog(
+      context,
+      mode: _scanMode,
+      allowedNames: _controllers.map((c) => c.text.trim()).toList(),
+    );
+    if (device == null || !mounted) return;
+
     setState(() {
       viaUSB = false;
       viaBLE = false;
@@ -870,22 +878,13 @@ class SettingsScreenState extends State<SettingsScreen> {
     });
 
     bool isCancelled = false;
-    BleDialogStatus dialogStatus = BleDialogStatus.searching;
-    String dialogMessage = l10n.searchingDeviceBLE;
-    void Function(void Function())? updateDialogState;
-
     final dialogFuture = showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          updateDialogState = setDialogState;
-          return BleProgressDialog(
-            status: dialogStatus,
-            progress: 0.0,
-            message: dialogMessage,
-          );
-        },
+      builder: (_) => BleProgressDialog(
+        status: BleDialogStatus.connecting,
+        progress: 0.0,
+        message: l10n.deviceFound,
       ),
     );
 
@@ -904,26 +903,6 @@ class SettingsScreenState extends State<SettingsScreen> {
       if (Platform.isAndroid || Platform.isIOS) {
         await _startForegroundService();
       }
-
-      final device = await scanForBadge(
-        mode: _scanMode,
-        allowedNames: _controllers.map((c) => c.text.trim()).toList(),
-      );
-
-      if (isCancelled) return;
-
-      if (device == null) {
-        updateDialogState?.call(() {
-          dialogStatus = BleDialogStatus.error;
-          dialogMessage = l10n.noBadgesFound;
-        });
-        throw Exception(l10n.noBadgesFound);
-      }
-
-      updateDialogState?.call(() {
-        dialogStatus = BleDialogStatus.connecting;
-        dialogMessage = l10n.deviceFound;
-      });
 
       if (isCancelled) return;
 
@@ -986,73 +965,6 @@ class SettingsScreenState extends State<SettingsScreen> {
         await _stopForegroundService();
       }
     }
-  }
-
-  Future<BleDevice?> scanForBadge({
-    required BadgeScanMode mode,
-    required List<String> allowedNames,
-  }) async {
-    final completer = Completer<BleDevice?>();
-    StreamSubscription<BleDevice>? subscription;
-    Timer? timeoutTimer;
-
-    final normalizedNames = allowedNames
-        .map((e) => e.trim().toLowerCase())
-        .where((e) => e.isNotEmpty)
-        .toList();
-
-    Future<void> cleanup() async {
-      timeoutTimer?.cancel();
-      timeoutTimer = null;
-      await subscription?.cancel();
-      subscription = null;
-      try {
-        await UniversalBle.stopScan();
-      } catch (_) {}
-    }
-
-    subscription = UniversalBle.scanStream.listen(
-      (device) async {
-        final matchesUuid = device.services.contains(serviceUuid);
-        final deviceName = (device.name ?? "").trim().toLowerCase();
-        final matchesName =
-            mode == BadgeScanMode.any || normalizedNames.contains(deviceName);
-
-        if (matchesUuid && matchesName) {
-          await cleanup();
-          if (!completer.isCompleted) {
-            completer.complete(device);
-          }
-        }
-      },
-      onError: (Object error) async {
-        await cleanup();
-        if (!completer.isCompleted) {
-          completer.completeError(error);
-        }
-      },
-    );
-
-    timeoutTimer = Timer(const Duration(seconds: 10), () async {
-      await cleanup();
-      if (!completer.isCompleted) {
-        completer.complete(null);
-      }
-    });
-
-    try {
-      await UniversalBle.startScan(
-        scanFilter: ScanFilter(withServices: [serviceUuid]),
-      );
-    } catch (e) {
-      await cleanup();
-      if (!completer.isCompleted) {
-        completer.completeError(e);
-      }
-      rethrow;
-    }
-
-    return completer.future;
   }
 
   Future<void> _startForegroundService() async {

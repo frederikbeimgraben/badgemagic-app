@@ -181,6 +181,28 @@
   "transferFailed": "Transfer failed, please try again",
   "transferAborted": "Transfer aborted",
   "transferSucceeded": "Transferred successfully",
+  "chooseBadges": "Choose badges to send to",
+  "chooseBadge": "Choose your badge",
+  "unnamedBadge": "Unnamed badge",
+  "badgeOfTotal": "Badge {current} of {total}",
+  "transferFailedForBadges": "Could not transfer to:\n{badges}",
+  "@badgeOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@transferFailedForBadges": {
+    "placeholders": {
+      "badges": {
+        "type": "String"
+      }
+    }
+  },
   "transferring": "Transferring…",
   "badgeNotFoundRetry": "Badge not found. Turn it on, put it in Bluetooth mode and try again.",
   "noBLEServiceFound": "Required BLE service not found on device",

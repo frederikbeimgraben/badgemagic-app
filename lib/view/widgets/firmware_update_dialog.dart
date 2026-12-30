@@ -1,17 +1,13 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:universal_ble/universal_ble.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../others/globals.dart';
 import '../../others/localization_service.dart';
 import '../../others/toast_utils.dart';
-import '../../providers/badge_scan_provider.dart';
 import '../../providers/firmware_update_usb.dart';
 import '../../providers/firmware_update_ble.dart';
 
@@ -49,48 +45,6 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
 
   Future<void> _startUsbFlash() async {
     await _showFlashInstructionsDialog();
-  }
-
-  Future<BleDevice?> scanForBadge({
-    required BadgeScanMode mode,
-    required List<String> allowedNames,
-  }) async {
-    final completer = Completer<BleDevice?>();
-    StreamSubscription<BleDevice>? subscription;
-
-    final normalizedNames = allowedNames
-        .map((e) => e.trim().toLowerCase())
-        .where((e) => e.isNotEmpty)
-        .toList();
-
-    subscription = UniversalBle.scanStream.listen((device) async {
-      final matchesUuid = device.services.contains(serviceUuid);
-      final deviceName = (device.name ?? "").trim().toLowerCase();
-      final matchesName =
-          mode == BadgeScanMode.any || normalizedNames.contains(deviceName);
-
-      if (matchesUuid && matchesName) {
-        subscription?.cancel();
-        await UniversalBle.stopScan();
-        if (!completer.isCompleted) {
-          completer.complete(device);
-        }
-      }
-    });
-
-    await UniversalBle.startScan(
-      scanFilter: ScanFilter(withServices: [serviceUuid]),
-    );
-
-    Timer(const Duration(seconds: 10), () async {
-      await UniversalBle.stopScan();
-      subscription?.cancel();
-      if (!completer.isCompleted) {
-        completer.complete(null);
-      }
-    });
-
-    return completer.future;
   }
 
   Future<void> _showFlashInstructionsDialog() async {

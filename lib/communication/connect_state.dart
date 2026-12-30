@@ -29,6 +29,7 @@ class ConnectState extends RetryBleState {
   @override
   Future<BleState?> processState() async {
     final deviceId = scanResult.deviceId;
+    if (cancellation.isCancelled) return _aborted();
     try {
       try {
         await UniversalBle.disconnect(deviceId);
@@ -38,13 +39,21 @@ class ConnectState extends RetryBleState {
         logger.d("No existing connection to disconnect");
       }
 
-      await UniversalBle.connect(deviceId);
+      if (cancellation.isCancelled) return _aborted();
+      // Connecting can take a minute, so do not wait for it after a cancel.
+      await Future.any([
+        UniversalBle.connect(deviceId),
+        cancellation.whenCancelled,
+      ]);
+      if (cancellation.isCancelled) return await _abandonConnection(deviceId);
 
       final connectionState = await UniversalBle.getConnectionState(deviceId);
 
       if (connectionState != BleConnectionState.connected) {
         throw Exception("Failed to connect to the device");
       }
+
+      if (cancellation.isCancelled) return await _abandonConnection(deviceId);
 
       logger.d("Device connected successfully");
       bleDialogController.update(
@@ -60,6 +69,7 @@ class ConnectState extends RetryBleState {
           final enteredPin = await showPinAuthDialog(context);
           if (enteredPin == null) {
             rawManager.cancelledByUser = true;
+            await _disconnect(deviceId);
             return CompletedState(
               isSuccess: false,
               message: l10n.transferCanceledByUser,
@@ -76,10 +86,27 @@ class ConnectState extends RetryBleState {
       );
       return await writeState.process();
     } catch (e) {
+      if (cancellation.isCancelled) return await _abandonConnection(deviceId);
       // Not an error yet: the last failed attempt ends in a CompletedState.
       bleDialogController.update(
           BleDialogStatus.connecting, l10n.connexionFailed);
       rethrow;
+    }
+  }
+
+  BleState _aborted() =>
+      CompletedState(isSuccess: false, message: l10n.transferAborted);
+
+  Future<BleState> _abandonConnection(String deviceId) async {
+    await _disconnect(deviceId);
+    return _aborted();
+  }
+
+  Future<void> _disconnect(String deviceId) async {
+    try {
+      await UniversalBle.disconnect(deviceId);
+    } catch (e) {
+      logger.w('Could not disconnect $deviceId: $e');
     }
   }
 

@@ -5,7 +5,14 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:badgemagic/communication/connect_state.dart';
 import '../../constants.dart';
 
-enum BleDialogStatus { searching, connecting, transferring, success, error }
+enum BleDialogStatus {
+  searching,
+  choosing,
+  connecting,
+  transferring,
+  success,
+  error
+}
 
 class BleProgressDialog extends StatelessWidget {
   final BleDialogStatus status;
@@ -100,6 +107,7 @@ class BleProgressDialog extends StatelessWidget {
   Widget _buildIconOrAnimation() {
     switch (status) {
       case BleDialogStatus.searching:
+      case BleDialogStatus.choosing:
         return const _TweakedPulseAnimation(
           child: Icon(Icons.bluetooth_searching, size: 44, color: colorPrimary),
         );
