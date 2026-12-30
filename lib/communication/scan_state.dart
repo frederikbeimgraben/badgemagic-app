@@ -30,6 +30,7 @@ class ScanState extends NormalBleState {
 
   @override
   Future<BleState?> processState() async {
+    if (cancellation.isCancelled) return null;
     bleDialogController.update(
         BleDialogStatus.searching, l10n.searchingDeviceBLE);
     final scanner = BadgeScanner(

@@ -69,6 +69,7 @@ class ConnectState extends RetryBleState {
           final enteredPin = await showPinAuthDialog(context);
           if (enteredPin == null) {
             rawManager.cancelledByUser = true;
+            await _disconnect(deviceId);
             return CompletedState(
               isSuccess: false,
               message: l10n.transferCanceledByUser,
@@ -85,7 +86,7 @@ class ConnectState extends RetryBleState {
       );
       return await writeState.process();
     } catch (e) {
-      if (cancellation.isCancelled) return _aborted();
+      if (cancellation.isCancelled) return await _abandonConnection(deviceId);
       // Not an error yet: the last failed attempt ends in a CompletedState.
       bleDialogController.update(
           BleDialogStatus.connecting, l10n.connexionFailed);
@@ -97,12 +98,16 @@ class ConnectState extends RetryBleState {
       CompletedState(isSuccess: false, message: l10n.transferAborted);
 
   Future<BleState> _abandonConnection(String deviceId) async {
+    await _disconnect(deviceId);
+    return _aborted();
+  }
+
+  Future<void> _disconnect(String deviceId) async {
     try {
       await UniversalBle.disconnect(deviceId);
     } catch (e) {
       logger.w('Could not disconnect $deviceId: $e');
     }
-    return _aborted();
   }
 
   static Future<void> stopAllBleOperations() async {

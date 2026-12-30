@@ -24,6 +24,7 @@ class _FakeBle extends UniversalBlePlatform {
   final Set<String> nextGen = {};
   final Set<String> failingWrites = {};
   final Set<String> hanging = {};
+  final List<String> disconnects = [];
   Duration stopScanTime = Duration.zero;
   final Set<String> connected = {};
 
@@ -66,6 +67,7 @@ class _FakeBle extends UniversalBlePlatform {
 
   @override
   Future<void> disconnect(String deviceId) async {
+    disconnects.add(deviceId);
     connected.remove(deviceId);
     updateConnection(deviceId, false);
   }
@@ -305,6 +307,7 @@ void main() {
 
     expect(find.byType(TextFormField), findsNothing);
     expect(ble.written, isEmpty);
+    expect(ble.connected, isEmpty);
     expect(dialog, findsOneWidget);
     expect(find.text('OK'), findsOneWidget);
   });
@@ -343,8 +346,10 @@ void main() {
     await tester.pump();
     await tester.tap(transfer);
     await settle(tester, seconds: 3);
+    ble.disconnects.clear();
     await tester.tap(find.text('Cancel'));
     await settle(tester, seconds: 3);
+    expect(ble.disconnects, [badgeA]);
     // The badge answers after all.
     ble.connected.add(badgeA);
     ble.updateConnection(badgeA, true);
@@ -384,6 +389,19 @@ void main() {
     await settle(tester);
     expect(dialog, findsNothing);
     expect(ble.scanning, isFalse);
+  });
+
+  testWidgets('A double tap starts one transfer only', (tester) async {
+    await pumpApp(tester, 360);
+    await tester.tap(find.text('Send'));
+    await tester.tap(find.text('Send'));
+    await settle(tester);
+    ble.advertise(badgeA);
+    await settle(tester);
+
+    expect(dialog, findsOneWidget);
+    expect(find.text(badgeA), findsOneWidget);
+    expect(ble.scanning, isTrue);
   });
 
   testWidgets('Cancel in the list stops the search and sends nothing',

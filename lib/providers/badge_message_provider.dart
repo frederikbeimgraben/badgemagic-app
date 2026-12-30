@@ -98,18 +98,19 @@ class BadgeMessageProvider {
   Future<CompletedState?> transferData(
     DataTransferManager manager, {
     BuildContext? context,
+    TransferCancellation? cancellation,
   }) {
     return _transferToChosenBadges(
       context!,
+      cancellation ?? TransferCancellation.current,
       (badge, cancellation) =>
           _sendToBadge(badge, manager, cancellation, context),
     );
   }
 
   /// Lets the user choose badges, then calls [sendToBadge] for each of them.
-  Future<CompletedState?> _transferToChosenBadges(
-      BuildContext context, SendToBadge sendToBadge) async {
-    final cancellation = TransferCancellation.startNew();
+  Future<CompletedState?> _transferToChosenBadges(BuildContext context,
+      TransferCancellation cancellation, SendToBadge sendToBadge) async {
     BleState? state = ScanState(
       scanSettings: Provider.of<BadgeScanProvider>(context, listen: false),
       cancellation: cancellation,
@@ -163,7 +164,9 @@ class BadgeMessageProvider {
       }
 
       // Without a connection the PIN was not used, so it may still be right.
-      if (manager.connectedDevice != null) savedPin = null;
+      if (manager.connectedDevice != null && !cancellation.isCancelled) {
+        savedPin = null;
+      }
       isHardwareUnlocked = false;
 
       // Closing the PIN dialog also skips the remaining badges.
@@ -191,6 +194,8 @@ class BadgeMessageProvider {
       bool isSavedBadge,
       BuildContext context,
       {TextStyle? textStyle}) async {
+    // Taken before the first await, a later transfer has its own token.
+    final cancellation = TransferCancellation.current;
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     final bleDialogController = GetIt.instance<BleDialogController>();
 
@@ -257,12 +262,14 @@ class BadgeMessageProvider {
     if (usePin) {
       return await _transferToChosenBadges(
         context,
+        cancellation,
         (badge, cancellation) =>
             _sendToBadgeWithPin(badge, data, cancellation, context),
       );
     }
 
-    return await transferData(DataTransferManager(data), context: context);
+    return await transferData(DataTransferManager(data),
+        context: context, cancellation: cancellation);
   }
 }
 

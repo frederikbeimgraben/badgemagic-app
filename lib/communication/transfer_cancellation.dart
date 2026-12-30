@@ -13,6 +13,9 @@ class TransferCancellation {
     if (!_cancelled.isCompleted) _cancelled.complete();
   }
 
+  /// The token of the transfer that was started last.
+  static TransferCancellation get current => _active ?? startNew();
+
   /// Starts a transfer and cancels the previous one, if it is still running.
   static TransferCancellation startNew() {
     _active?.cancel();

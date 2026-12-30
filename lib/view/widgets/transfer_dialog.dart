@@ -1,4 +1,5 @@
 import 'package:badgemagic/communication/connect_state.dart';
+import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/app_logger.dart';
 import 'package:badgemagic/others/localization_service.dart';
@@ -11,12 +12,22 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The transfer whose dialog is open.
+TransferCancellation? _openTransfer;
+
+void _markClosed(TransferCancellation transfer) {
+  if (identical(_openTransfer, transfer)) _openTransfer = null;
+}
+
 /// Shows a small dialog while [transfer] runs.
 ///
 /// It closes by itself on success, followed by a short message, and stays open
-/// on an error until the user closes it.
+/// on an error until the user closes it. Does nothing if it is already open.
 Future<T?> runWithTransferDialog<T>(
     BuildContext context, Future<T?> Function() transfer) async {
+  if (_openTransfer != null) return null;
+  final cancellation = TransferCancellation.startNew();
+  _openTransfer = cancellation;
   final controller = GetIt.instance<BleDialogController>();
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
   controller.update(BleDialogStatus.searching, l10n.searchingDeviceBLE);
@@ -25,8 +36,9 @@ Future<T?> runWithTransferDialog<T>(
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _TransferDialog(controller: controller),
-  );
+    builder: (_) =>
+        _TransferDialog(controller: controller, transfer: cancellation),
+  ).whenComplete(() => _markClosed(cancellation));
 
   try {
     return await transfer();
@@ -39,8 +51,9 @@ Future<T?> runWithTransferDialog<T>(
 
 class _TransferDialog extends StatefulWidget {
   final BleDialogController controller;
+  final TransferCancellation transfer;
 
-  const _TransferDialog({required this.controller});
+  const _TransferDialog({required this.controller, required this.transfer});
 
   @override
   State<_TransferDialog> createState() => _TransferDialogState();
@@ -62,6 +75,7 @@ class _TransferDialogState extends State<_TransferDialog> {
   @override
   void dispose() {
     controller.status.removeListener(_closeOnSuccess);
+    _markClosed(widget.transfer);
     super.dispose();
   }
 
