@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/badge_emojis.dart';
+import 'package:badgemagic/others/badge_text_size.dart';
 import 'package:badgemagic/others/emoji_input_formatter.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/widgets/special_text_field.dart';
+import 'package:badgemagic/view/widgets/text_size_menu.dart';
 import 'package:extended_text_field/extended_text_field.dart';
 import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter/services.dart';
@@ -158,11 +160,20 @@ class BadgeTextInputField extends StatelessWidget {
     'Z': 8,
   };
 
-  static int _getCharWidth(String char) => _charLedWidths[char] ?? 8;
+  static int _getCharWidth(String char, FontProvider fontProvider) {
+    final mediumWidth = _charLedWidths[char] ?? 8;
+    final size = fontProvider.textSize;
+    // The default font only grows in height when it is large.
+    if (fontProvider.selectedFont == null && size == BadgeTextSize.large) {
+      return mediumWidth;
+    }
+    return (mediumWidth * size.frameWidthScale).ceil();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final fontProvider = Provider.of<FontProvider>(context);
     final isAnimationMode =
         Provider.of<AnimationBadgeProvider>(context).getAnimationIndex() == 5;
 
@@ -216,7 +227,7 @@ class BadgeTextInputField extends StatelessWidget {
                     itemWidth = (match.emoji.rows?.first.length ?? 10) + 2;
                     itemLen = match.length;
                   } else {
-                    itemWidth = _getCharWidth(currentFrame[i]);
+                    itemWidth = _getCharWidth(currentFrame[i], fontProvider);
                     itemLen = 1;
                   }
 
@@ -247,9 +258,8 @@ class BadgeTextInputField extends StatelessWidget {
           specialTextSpanBuilder: ImageBuilder(
             isAnimationMode: isAnimationMode,
           ),
-          style: Provider.of<FontProvider>(context).selectedFont != null
-              ? _getFontStyle(Provider.of<FontProvider>(context).selectedFont!)
-                  .copyWith(fontSize: 14)
+          style: fontProvider.selectedFont != null
+              ? _getFontStyle(fontProvider.selectedFont!).copyWith(fontSize: 14)
               : const TextStyle(fontSize: 14),
           decoration: flutter_material.InputDecoration(
             border: flutter_material.OutlineInputBorder(
@@ -277,8 +287,8 @@ class BadgeTextInputField extends StatelessWidget {
                   constraints: BoxConstraints(
                     maxWidth: math.min(
                         MediaQuery.of(context).size.width *
-                            (isAnimationMode ? 0.42 : 0.280),
-                        isAnimationMode ? 300.0 : 200.0),
+                            (isAnimationMode ? 0.5 : 0.36),
+                        isAnimationMode ? 328.0 : 228.0),
                   ),
                   padding: EdgeInsets.only(left: 8.w, right: 4.w),
                   child: Row(
@@ -337,25 +347,7 @@ class BadgeTextInputField extends StatelessWidget {
                           builder: (context, fontProvider, _) {
                             return MenuAnchor(
                               alignmentOffset: const Offset(0, 8),
-                              style: MenuStyle(
-                                alignment: AlignmentDirectional.bottomEnd,
-                                minimumSize:
-                                    const WidgetStatePropertyAll(Size(180, 0)),
-                                backgroundColor:
-                                    const WidgetStatePropertyAll(colorSurface),
-                                surfaceTintColor:
-                                    const WidgetStatePropertyAll(colorSurface),
-                                elevation: const WidgetStatePropertyAll(6),
-                                padding: WidgetStatePropertyAll(
-                                  EdgeInsets.symmetric(vertical: 6.h),
-                                ),
-                                shape: WidgetStatePropertyAll(
-                                  RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                        AppRadius.large.r),
-                                  ),
-                                ),
-                              ),
+                              style: textOptionsMenuStyle(),
                               menuChildren: <String?>[
                                 null,
                                 ...fontProvider.availableFonts,
@@ -436,6 +428,7 @@ class BadgeTextInputField extends StatelessWidget {
                           },
                         ),
                       ),
+                      TextSizeMenu(onChanged: onFontChanged),
                     ],
                   ),
                 );
