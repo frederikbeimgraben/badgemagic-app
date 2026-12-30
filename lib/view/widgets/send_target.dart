@@ -127,8 +127,7 @@ class _SendTargetSheetState extends State<_SendTargetSheet> {
       if (!mounted || _closing) return;
       if (problem != null) return _endSearch(problem);
       await scanner.start();
-      // Closed while the scan started, so nothing else stops it.
-      if (!mounted || _closing) return await scanner.stop();
+      if (!mounted || _closing) return;
       _searchEnd = Timer(BadgeScanner.searchTime, _endSearch);
     } catch (e) {
       logger.e('Exception during scanning: $e');
@@ -163,15 +162,12 @@ class _SendTargetSheetState extends State<_SendTargetSheet> {
     _scanner.stop();
   }
 
-  Future<void> _choose(SendTarget target, {String? id, String? name}) async {
+  void _choose(SendTarget target, {String? id, String? name}) {
     // A second tap would close the screen below as well.
     if (_closing) return;
-    _closing = true;
     _settings.setSendTarget(target,
         badge: id == null ? null : (id: id, name: name ?? ''));
-    // The scan has to end before a transfer starts its own.
-    await _scanner.stop();
-    if (mounted) Navigator.of(context).pop();
+    Navigator.of(context).pop();
   }
 
   @override

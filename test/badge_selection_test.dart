@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:badgemagic/communication/badge_scanner.dart';
 import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/others/localization_service.dart';
@@ -692,6 +693,17 @@ void main() {
         await settle(tester, seconds: 16);
       });
     }
+
+    testWidgets('a search that was stopped at once does not start',
+        (tester) async {
+      final scanner =
+          BadgeScanner(mode: BadgeScanMode.any, allowedNames: const []);
+      final started = scanner.start();
+      await scanner.stop();
+      await started;
+      expect(ble.scanStarts, 0);
+      expect(ble.scanning, isFalse);
+    });
 
     testWidgets('fits next to long names and big letters', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;

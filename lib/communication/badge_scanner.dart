@@ -22,6 +22,7 @@ class BadgeScanner extends ChangeNotifier {
   final Completer<bool> _firstBadge = Completer<bool>();
   StreamSubscription<BleDevice>? _subscription;
   bool _isScanning = false;
+  bool _isStopped = false;
 
   BadgeScanner({
     required this.mode,
@@ -41,6 +42,7 @@ class BadgeScanner extends ChangeNotifier {
 
   Future<void> start() async {
     await UniversalBle.stopScan();
+    if (_isStopped) return;
     _subscription =
         UniversalBle.scanStream.listen(_onDevice, onError: _onError);
     _isScanning = true;
@@ -54,6 +56,7 @@ class BadgeScanner extends ChangeNotifier {
       _firstBadge.future.timeout(searchTime, onTimeout: () => false);
 
   Future<void> stop() async {
+    _isStopped = true;
     final subscription = _subscription;
     _subscription = null;
     if (!_firstBadge.isCompleted) _firstBadge.complete(false);
