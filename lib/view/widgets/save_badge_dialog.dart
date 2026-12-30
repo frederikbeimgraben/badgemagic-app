@@ -16,7 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:get_it/get_it.dart';
 
-class SaveBadgeDialog extends StatelessWidget {
+class SaveBadgeDialog extends StatefulWidget {
   final SpeedDialProvider speed;
   final bool isInverse;
   final AnimationBadgeProvider animationProvider;
@@ -31,274 +31,214 @@ class SaveBadgeDialog extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    SavedBadgeProvider savedBadgeProvider = SavedBadgeProvider();
-    TextEditingController badgeNameController = TextEditingController();
-    badgeNameController.text = suggestBadgeName(
-      textController.text,
+  State<SaveBadgeDialog> createState() => _SaveBadgeDialogState();
+}
+
+class _SaveBadgeDialogState extends State<SaveBadgeDialog> {
+  final l10n = GetIt.instance.get<LocalizationService>().l10n;
+  late final TextEditingController _nameController;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final name = suggestBadgeName(
+      widget.textController.text,
       fallback: l10n.badge,
       existingFilenames: GetIt.instance<InlineImageProvider>()
           .savedBadgeCache
           .map((entry) => entry.key),
     );
+    _nameController = TextEditingController(text: name)
+      ..selection = TextSelection(baseOffset: 0, extentOffset: name.length);
+  }
 
-    badgeNameController.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: badgeNameController.text.length,
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSave() async {
+    setState(() => _isSaving = true);
+    try {
+      await _save();
+    } catch (e, st) {
+      debugPrint('Failed to save badge: $e\n$st');
+      ToastUtils().showToast(l10n.couldNotSaveBadge);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      ToastUtils().showToast(l10n.badgeNameEmpty);
+      return;
+    }
+    if (FileHelper.hasPathSeparator(name)) {
+      ToastUtils().showToast(l10n.badgeNameInvalidCharacters);
+      return;
+    }
+
+    final existing = await _findExistingBadge(name);
+    if (!mounted) return;
+    if (existing != null) {
+      final overwrite = await _confirmOverwrite(name, existing);
+      if (overwrite == null || !mounted) return;
+      if (!overwrite) {
+        ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
+        return;
+      }
+    }
+
+    final saved = await SavedBadgeProvider().saveBadgeData(
+      existing ?? name,
+      widget.textController.text,
+      widget.animationProvider.isEffectActive(FlashEffect()),
+      widget.animationProvider.isEffectActive(MarqueeEffect()),
+      widget.isInverse,
+      widget.speed.getOuterValue(),
+      widget.animationProvider.getAnimationIndex() ?? 1,
     );
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.small.r),
+    if (!mounted) return;
+    if (!saved) {
+      ToastUtils().showToast(l10n.couldNotSaveBadge);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text(existing == null
+              ? l10n.badgeSavedSuccessfully
+              : l10n.badgeUpdatedSuccessfully)),
+    );
+    if (existing == null) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context, rootNavigator: true)
+          .pushNamedAndRemoveUntil('/savedBadge', (route) => false);
+    }
+  }
+
+  /// Returns the name of the saved badge that [name] would replace. An exact
+  /// match wins over one that differs in upper and lower case.
+  Future<String?> _findExistingBadge(String name) async {
+    final directory = await getApplicationDocumentsDirectory();
+    if (await File('${directory.path}/$name.json').exists()) return name;
+
+    for (final file in directory.listSync().whereType<File>()) {
+      final filename = file.path.split(Platform.pathSeparator).last;
+      if (!filename.toLowerCase().endsWith('.json')) continue;
+      final baseName = filename.substring(0, filename.length - 5);
+      if (baseName.trim().toLowerCase() == name.toLowerCase()) return baseName;
+    }
+    return null;
+  }
+
+  /// Returns true to overwrite, false to rename and null if dismissed.
+  Future<bool?> _confirmOverwrite(String name, String existing) {
+    final isExactMatch = name == existing;
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title:
+            Text(isExactMatch ? l10n.badgeNameExists : l10n.similarBadgeExists),
+        content: Text(isExactMatch
+            ? l10n.badgeExistsMessage
+            : l10n.similarBadgeExistsMessage(existing)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.rename),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.overwrite),
+          ),
+        ],
       ),
-      child: Container(
-        height: 180.h,
-        width: 300.w,
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 1,
-              child: Text(
-                l10n.saveBadge,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Closing the dialog during a save would make the save close the screen
+    // below it.
+    return PopScope(
+      canPop: !_isSaving,
+      child: Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.small.r),
+        ),
+        child: Container(
+          height: 180.h,
+          width: 300.w,
+          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 1,
+                child: Text(
+                  l10n.saveBadge,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Text(
+                l10n.badgeName,
                 style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w400,
+                  color: colorError,
                 ),
               ),
-            ),
-            Text(
-              l10n.badgeName,
-              style: const TextStyle(
-                fontWeight: FontWeight.w400,
-                color: colorError,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: badgeNameController,
-              autofocus: true,
-              maxLength: 200,
-              decoration: const InputDecoration(
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: colorError),
-                ),
-                focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: colorError, width: 2),
-                ),
-              ),
-              buildCounter: (context,
-                  {required currentLength, required isFocused, maxLength}) {
-                return Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '$currentLength/${maxLength ?? 0}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: colorTextSecondary,
-                    ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nameController,
+                autofocus: true,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: colorError),
                   ),
-                );
-              },
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: colorError, width: 2),
+                  ),
+                ),
+                buildCounter: (context,
+                    {required currentLength, required isFocused, maxLength}) {
+                  return Align(
+                    alignment: Alignment.centerRight,
                     child: Text(
-                      l10n.cancel,
-                      style: const TextStyle(color: colorError),
-                    )),
-                TextButton(
-                  onPressed: () async {
-                    final trimmedBadgeName = badgeNameController.text.trim();
-                    if (trimmedBadgeName.isEmpty) {
-                      ToastUtils().showToast(l10n.badgeNameEmpty);
-                      return;
-                    }
-                    if (FileHelper.hasPathSeparator(trimmedBadgeName)) {
-                      ToastUtils().showToast(l10n.badgeNameInvalidCharacters);
-                      return;
-                    }
-                    final directory = await getApplicationDocumentsDirectory();
-                    final filePath = '${directory.path}/$trimmedBadgeName.json';
-                    final file = File(filePath);
-
-                    final files = directory.listSync();
-                    List<String> caseInsensitiveMatches = [];
-                    for (var f in files) {
-                      if (f is File) {
-                        final filename =
-                            f.path.split(Platform.pathSeparator).last;
-                        if (filename.toLowerCase().endsWith('.json')) {
-                          final baseName =
-                              filename.substring(0, filename.length - 5).trim();
-                          if (baseName.toLowerCase() ==
-                              trimmedBadgeName.toLowerCase()) {
-                            caseInsensitiveMatches.add(filename);
-                          }
-                        }
-                      }
-                    }
-                    String? caseInsensitiveMatch =
-                        caseInsensitiveMatches.isNotEmpty
-                            ? caseInsensitiveMatches.first
-                            : null;
-
-                    bool caseSensitiveExists = await file.exists();
-
-                    if (caseSensitiveExists) {
-                      if (!context.mounted) return;
-                      final result = await showDialog<String>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: Text(l10n.badgeNameExists),
-                          content: Text(l10n.badgeExistsMessage),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, 'rename'),
-                              child: Text(l10n.rename),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, 'update'),
-                              child: Text(l10n.overwrite),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (!context.mounted) return;
-                      if (result == 'rename') {
-                        ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
-                        return;
-                      } else if (result == 'update') {
-                        final saved = await savedBadgeProvider.saveBadgeData(
-                          trimmedBadgeName,
-                          textController.text,
-                          animationProvider.isEffectActive(FlashEffect()),
-                          animationProvider.isEffectActive(MarqueeEffect()),
-                          isInverse,
-                          speed.getOuterValue(),
-                          animationProvider.getAnimationIndex() ?? 1,
-                        );
-                        if (!context.mounted) return;
-                        if (!saved) {
-                          ToastUtils().showToast(l10n.couldNotSaveBadge);
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(l10n.badgeUpdatedSuccessfully)),
-                        );
-                        Future.delayed(const Duration(milliseconds: 100), () {
-                          if (context.mounted) {
-                            Navigator.of(context, rootNavigator: true)
-                                .pushNamedAndRemoveUntil(
-                                    '/savedBadge', (route) => false);
-                          }
-                        });
-                        return;
-                      } else {
-                        return;
-                      }
-                    } else if (caseInsensitiveMatch != null) {
-                      if (!context.mounted) return;
-                      final result = await showDialog<String>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: Text(l10n.similarBadgeExists),
-                          content: Builder(
-                            builder: (context) {
-                              final badgeName = caseInsensitiveMatch.substring(
-                                  0, caseInsensitiveMatch.length - 5);
-                              final message =
-                                  l10n.similarBadgeExistsMessage(badgeName);
-                              return Text(message);
-                            },
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, 'rename'),
-                              child: Text(l10n.rename),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, 'update'),
-                              child: Text(l10n.overwrite),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (!context.mounted) return;
-                      if (result == 'rename') {
-                        ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
-                        return;
-                      } else if (result == 'update') {
-                        final saved = await savedBadgeProvider.saveBadgeData(
-                          caseInsensitiveMatch.substring(
-                              0, caseInsensitiveMatch.length - 5),
-                          textController.text,
-                          animationProvider.isEffectActive(FlashEffect()),
-                          animationProvider.isEffectActive(MarqueeEffect()),
-                          isInverse,
-                          speed.getOuterValue(),
-                          animationProvider.getAnimationIndex() ?? 1,
-                        );
-                        if (!context.mounted) return;
-                        if (!saved) {
-                          ToastUtils().showToast(l10n.couldNotSaveBadge);
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(l10n.badgeUpdatedSuccessfully)),
-                        );
-                        Future.delayed(const Duration(milliseconds: 100), () {
-                          if (context.mounted) {
-                            Navigator.of(context, rootNavigator: true)
-                                .pushNamedAndRemoveUntil(
-                                    '/savedBadge', (route) => false);
-                          }
-                        });
-                        return;
-                      } else {
-                        return;
-                      }
-                    } else {
-                      if (!context.mounted) return;
-                      final saved = await savedBadgeProvider.saveBadgeData(
-                        trimmedBadgeName,
-                        textController.text,
-                        animationProvider.isEffectActive(FlashEffect()),
-                        animationProvider.isEffectActive(MarqueeEffect()),
-                        isInverse,
-                        speed.getOuterValue(),
-                        animationProvider.getAnimationIndex() ?? 1,
-                      );
-                      if (!context.mounted) return;
-                      if (!saved) {
-                        ToastUtils().showToast(l10n.couldNotSaveBadge);
-                        return;
-                      }
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.badgeSavedSuccessfully)),
-                      );
-                      if (context.mounted) {
-                        Navigator.of(context).pop();
-                      }
-                    }
-                  },
-                  child: Text(
-                    l10n.save,
-                    style: const TextStyle(color: colorError),
+                      '$currentLength/${maxLength ?? 0}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: colorTextSecondary,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: _isSaving ? null : () => Navigator.pop(context),
+                    child: Text(l10n.cancel),
                   ),
-                ),
-              ],
-            )
-          ],
+                  TextButton(
+                    onPressed: _isSaving ? null : _handleSave,
+                    child: Text(l10n.save),
+                  ),
+                ],
+              )
+            ],
+          ),
         ),
       ),
     );

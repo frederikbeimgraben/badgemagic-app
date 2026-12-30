@@ -146,6 +146,7 @@
   "unsavedChanges": "बदलाव सेव नहीं हुए",
   "unsavedChangesMessage": "क्या आप इस बैज के बदलाव सेव करना चाहते हैं?",
   "unsavedChangesNoText": "बैज सेव करने के लिए टेक्स्ट ज़रूरी है। क्या आप बदलाव छोड़ना चाहते हैं?",
+  "unsavedChangesSpecialAnimation": "यह एनिमेशन बैज के साथ सेव नहीं किया जा सकता। क्या आप बदलाव छोड़ना चाहते हैं?",
   "discard": "सेव न करें",
   "playPreview": "प्रीव्यू चलाएं",
   "shareBadge": "बैज शेयर करें",

@@ -52,10 +52,7 @@ class BadgeScanProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Replaces the names. Selected names stay selected, also if one of them was
-  /// edited in place.
   void setBadgeNames(List<String> names) {
-    final previous = _badgeNames.map((name) => name.toLowerCase()).toList();
     final seen = <String>{};
     _badgeNames = names.map((name) => name.trim()).where((name) {
       if (name.isEmpty) return false;
@@ -64,15 +61,7 @@ class BadgeScanProvider with ChangeNotifier {
       seen.add(lower);
       return true;
     }).toList();
-    final current = _badgeNames.map((name) => name.toLowerCase()).toList();
-    final editedInPlace = current.length == previous.length;
-    _selectedIndices = {
-      for (final index in _selectedIndices)
-        if (current.contains(previous[index]))
-          current.indexOf(previous[index])
-        else if (editedInPlace)
-          index
-    };
+    _selectedIndices.clear();
     _saveToPrefs();
     notifyListeners();
   }

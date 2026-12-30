@@ -337,15 +337,25 @@ class _BadgeEditorState extends State<_BadgeEditor>
   bool get _hasUnsavedChanges =>
       _savedSnapshot != null && _savedSnapshot != _currentSnapshot();
 
+  /// Special animations and GIFs replace the text and cannot be saved.
+  bool get _showsSpecialAnimation =>
+      animationProvider.isSpecialAnimationSelected() ||
+      animationProvider.isGifActive;
+
   Future<void> _confirmLeavingEditor() async {
     if (_isSaving) return;
-    final canSave = inlineImageController.text.trim().isNotEmpty;
+    final hasText = inlineImageController.text.trim().isNotEmpty;
+    final canSave = hasText && !_showsSpecialAnimation;
+    final message = _showsSpecialAnimation
+        ? l10n.unsavedChangesSpecialAnimation
+        : hasText
+            ? l10n.unsavedChangesMessage
+            : l10n.unsavedChangesNoText;
     final save = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.unsavedChanges),
-        content: Text(
-            canSave ? l10n.unsavedChangesMessage : l10n.unsavedChangesNoText),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -367,6 +377,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
     if (save) {
       await _handleSave();
     } else {
+      // The font is shared with the other editors.
+      _fontProvider.changeFont(_savedSnapshot?.font);
       Navigator.of(context).pop();
     }
   }
@@ -561,9 +573,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
                   final actionButtons = Consumer<AnimationBadgeProvider>(
                       builder: (context, animationProvider, _) {
-                    final isSpecial =
-                        animationProvider.isSpecialAnimationSelected() ||
-                            animationProvider.isGifActive;
+                    final isSpecial = _showsSpecialAnimation;
                     final device = animationProvider.ngDevice;
 
                     final scanProvider = context.watch<BadgeScanProvider>();
@@ -915,6 +925,9 @@ class _BadgeEditorState extends State<_BadgeEditor>
     _isSaving = true;
     try {
       await _saveBadge();
+    } catch (e, st) {
+      debugPrint('Failed to save badge: $e\n$st');
+      ToastUtils().showToast(l10n.couldNotSaveBadge);
     } finally {
       _isSaving = false;
     }

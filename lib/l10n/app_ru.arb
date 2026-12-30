@@ -70,6 +70,7 @@
   "unsavedChanges": "Несохранённые изменения",
   "unsavedChangesMessage": "Сохранить изменения этого бейджа?",
   "unsavedChangesNoText": "Чтобы сохранить бейдж, нужен текст. Выйти без сохранения?",
+  "unsavedChangesSpecialAnimation": "Эту анимацию нельзя сохранить в бейдже. Выйти без сохранения?",
   "discard": "Не сохранять",
   "playPreview": "Запустить предпросмотр",
   "shareBadge": "Поделиться бейджем",

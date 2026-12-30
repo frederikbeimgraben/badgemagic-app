@@ -146,6 +146,7 @@
   "unsavedChanges": "Modifiche non salvate",
   "unsavedChangesMessage": "Vuoi salvare le modifiche a questo badge?",
   "unsavedChangesNoText": "Per essere salvato, un badge deve contenere del testo. Uscire senza salvare?",
+  "unsavedChangesSpecialAnimation": "Questa animazione non può essere salvata con un badge. Uscire senza salvare?",
   "discard": "Non salvare",
   "playPreview": "Riproduci anteprima",
   "shareBadge": "Condividi badge",

@@ -42,6 +42,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   late BadgeScanMode _scanMode;
   late List<TextEditingController> _controllers;
+  final Set<TextEditingController> _selectedNames = {};
   bool _isStreamingEnabled = false;
   late SharedPreferences prefs;
   bool autoCheck = false;
@@ -181,17 +182,15 @@ class SettingsScreenState extends State<SettingsScreen> {
     provider.setBadgeNames(_controllers.map((c) => c.text).toList());
   }
 
-  /// Blank and repeated names are not stored, so a text field can sit at
-  /// another position than its saved name. Returns -1 if it has none.
-  int _savedNameIndex(
-      BadgeScanProvider provider, TextEditingController controller) {
-    String nameOf(TextEditingController c) => c.text.trim().toLowerCase();
-    final name = nameOf(controller);
-    if (_controllers.firstWhere((c) => nameOf(c) == name) != controller) {
-      return -1;
-    }
-    return provider.badgeNames
-        .indexWhere((saved) => saved.trim().toLowerCase() == name);
+  void _removeSelectedNames(BadgeScanProvider provider) {
+    setState(() {
+      _controllers.removeWhere(_selectedNames.contains);
+      for (final controller in _selectedNames) {
+        controller.dispose();
+      }
+      _selectedNames.clear();
+    });
+    _saveBadgeNames(provider);
   }
 
   Future<void> _saveUsbSetting(bool value) async {
@@ -540,32 +539,22 @@ class SettingsScreenState extends State<SettingsScreen> {
                           Wrap(
                             children: [
                               TextButton(
-                                onPressed: () => provider.selectAll(),
+                                onPressed: () => setState(
+                                    () => _selectedNames.addAll(_controllers)),
                                 child: Text(l10n.selectAll),
                               ),
                               TextButton(
-                                onPressed: () => provider.clearSelection(),
+                                onPressed: () => setState(_selectedNames.clear),
                                 child: Text(l10n.clearAll),
                               ),
                             ],
                           ),
-                          if (provider.selectedIndices.isNotEmpty)
+                          if (_selectedNames.isNotEmpty)
                             ElevatedButton.icon(
-                              onPressed: () {
-                                provider.removeSelectedDevices();
-                                setState(() {
-                                  for (final controller in _controllers) {
-                                    controller.dispose();
-                                  }
-                                  _controllers = provider.badgeNames
-                                      .map((name) =>
-                                          TextEditingController(text: name))
-                                      .toList();
-                                });
-                              },
+                              onPressed: () => _removeSelectedNames(provider),
                               icon: const Icon(Icons.delete, size: 18),
                               label: Text(l10n.removeWithCount(
-                                  provider.selectedIndices.length.toString())),
+                                  _selectedNames.length.toString())),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: colorError,
                                 foregroundColor: colorOnPrimary,
@@ -577,10 +566,10 @@ class SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ..._controllers.map((controller) {
-                    final index = _savedNameIndex(provider, controller);
-                    final isSelected = provider.isSelected(index);
+                    final isSelected = _selectedNames.contains(controller);
 
                     return Container(
+                      key: ObjectKey(controller),
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       decoration: BoxDecoration(
                         border: Border.all(
@@ -597,9 +586,9 @@ class SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           Checkbox(
                             value: isSelected,
-                            onChanged: index < 0
-                                ? null
-                                : (_) => provider.toggleSelection(index),
+                            onChanged: (selected) => setState(() => selected!
+                                ? _selectedNames.add(controller)
+                                : _selectedNames.remove(controller)),
                             activeColor: colorPrimary,
                           ),
                           Expanded(
