@@ -94,7 +94,7 @@ void main() async {
         matching: find.byType(LedImage),
       );
 
-      final targetCard = gridViewCard.at(18);
+      final targetCard = gridViewCard.first;
       await tester.tap(targetCard);
       await tester.pumpAndSettle();
       await tester.tap(prefixIcon);
