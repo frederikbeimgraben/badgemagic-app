@@ -87,7 +87,7 @@ typedef _EditorSnapshot = ({
   bool invert,
   int speed,
   int? animation,
-  TextStyle textStyle,
+  String? font,
 });
 
 class _BadgeEditor extends StatefulWidget {
@@ -135,6 +135,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
   /// State of the saved badge as last loaded, to notice unsaved changes.
   _EditorSnapshot? _savedSnapshot;
+
+  bool _isSaving = false;
 
   Timer? _debounceTimer;
 
@@ -329,13 +331,14 @@ class _BadgeEditorState extends State<_BadgeEditor>
         invert: animationProvider.isEffectActive(InvertLEDEffect()),
         speed: speedDialProvider.getOuterValue(),
         animation: animationProvider.getAnimationIndex(),
-        textStyle: _fontProvider.selectedTextStyle,
+        font: _fontProvider.selectedFont,
       );
 
   bool get _hasUnsavedChanges =>
       _savedSnapshot != null && _savedSnapshot != _currentSnapshot();
 
   Future<void> _confirmLeavingEditor() async {
+    if (_isSaving) return;
     final canSave = inlineImageController.text.trim().isNotEmpty;
     final save = await showDialog<bool>(
       context: context,
@@ -907,6 +910,17 @@ class _BadgeEditorState extends State<_BadgeEditor>
   }
 
   Future<void> _handleSave() async {
+    // A second tap would close one screen too many.
+    if (_isSaving) return;
+    _isSaving = true;
+    try {
+      await _saveBadge();
+    } finally {
+      _isSaving = false;
+    }
+  }
+
+  Future<void> _saveBadge() async {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     if (inlineImageController.text.trim().isEmpty) {
       ToastUtils().showToast(l10n.pleaseEnterMessage);

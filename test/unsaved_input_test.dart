@@ -13,6 +13,8 @@ import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/settings_screen.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
+import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
+import 'package:badgemagic/view/widgets/speed_dial.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
@@ -25,6 +27,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+  const savedBadge =
+      '{"messages":[{"text":["00386CC6C6FEC6C6C6C600"],"flash":false,'
+      '"marquee":false,"speed":"0x70","mode":"0x04","invert":false}]}';
   late InlineImageProvider images;
   late Directory documents;
 
@@ -46,7 +51,7 @@ void main() {
 
   /// Lets real file access and the fake clock move on together.
   Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 15; i++) {
+    for (var i = 0; i < 8; i++) {
       await tester
           .runAsync(() => Future.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 100));
@@ -88,9 +93,7 @@ void main() {
 
   group('Editing a saved badge', () {
     Future<void> openEditor(WidgetTester tester) async {
-      File('${documents.path}/tag.json').writeAsStringSync(
-          '{"messages":[{"text":["00386CC6C6FEC6C6C6C600"],"flash":false,'
-          '"marquee":false,"speed":"0x70","mode":"0x04","invert":false}]}');
+      File('${documents.path}/tag.json').writeAsStringSync(savedBadge);
       File('${documents.path}/badge_original_texts.json')
           .writeAsStringSync('{"tag.json":"A"}');
       await pumpApp(
@@ -175,6 +178,32 @@ void main() {
           File('${documents.path}/badge_original_texts.json')
               .readAsStringSync(),
           '{"tag.json":"B"}');
+      expect(File('${documents.path}/tag.json').readAsStringSync(),
+          isNot(contains('00386CC6C6FEC6C6C6C600')));
+      await close(tester);
+    });
+
+    testWidgets('stays open if saving fails', (tester) async {
+      await openEditor(tester);
+      setText(tester, 'B');
+      await settle(tester);
+      // A folder in place of the file makes writing fail.
+      File('${documents.path}/tag.json').deleteSync();
+      Directory('${documents.path}/tag.json').createSync();
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Save')));
+      final failed = find.text('Could not save the badge. Please try again.');
+      for (var i = 0; i < 20 && failed.evaluate().isEmpty; i++) {
+        await settle(tester);
+      }
+      expect(failed, findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(
+          File('${documents.path}/badge_original_texts.json')
+              .readAsStringSync(),
+          '{"tag.json":"A"}');
       await close(tester);
     });
 
@@ -196,6 +225,9 @@ void main() {
       'speed': (context) => context.read<SpeedDialProvider>().setDialValue(2),
       'effect': (context) =>
           context.read<AnimationBadgeProvider>().addEffect(effectMap[1]),
+      'animation': (context) => context
+          .read<AnimationBadgeProvider>()
+          .setAnimationMode(animationMap[2]),
       'font': (context) => context.read<FontProvider>().changeFont('Roboto'),
     };
     for (final MapEntry(key: name, value: change) in otherChanges.entries) {
@@ -219,6 +251,84 @@ void main() {
     provider.setBadgeNames(['', 'two', 'four']);
     expect(provider.badgeNames, ['two', 'four']);
     expect(provider.selectedIndices, {0});
+
+    provider.setBadgeNames(['twofold', 'four']);
+    expect(provider.selectedIndices, {0}, reason: 'edited in place');
+  });
+
+  test('An empty list of badge names survives a restart', () async {
+    final provider = BadgeScanProvider();
+    await Future<void>.delayed(Duration.zero);
+    provider.setBadgeNames(['']);
+    await Future<void>.delayed(Duration.zero);
+    final restarted = BadgeScanProvider();
+    await Future<void>.delayed(Duration.zero);
+    expect(restarted.isLoaded, isTrue);
+    expect(restarted.badgeNames, isEmpty);
+  });
+
+  testWidgets('Blank and repeated badge names cannot be selected',
+      (tester) async {
+    await pumpApp(tester, const SettingsScreen());
+    await tester.tap(find.text('Connect to badges with the following names'));
+    await settle(tester);
+    for (final name in ['', 'LSLED', 'mine']) {
+      await tester.tap(find.text('Add More'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).last, name);
+      await settle(tester);
+    }
+
+    Checkbox checkbox(int row) =>
+        tester.widget<Checkbox>(find.byType(Checkbox).at(row));
+    expect([for (var row = 0; row < 5; row++) checkbox(row).onChanged != null],
+        [true, true, false, false, true]);
+
+    await tester.tap(find.byType(Checkbox).at(4));
+    await settle(tester);
+    expect(checkbox(4).value, isTrue);
+    await tester.tap(find.byIcon(Icons.delete));
+    await settle(tester);
+    expect(GetIt.instance<BadgeScanProvider>().badgeNames, ['lsled', 'vblab']);
+  });
+
+  testWidgets('The save dialog suggests an unused name from the text',
+      (tester) async {
+    File('${documents.path}/Hello.json').writeAsStringSync(savedBadge);
+    final animation = AnimationBadgeProvider();
+    addTearDown(animation.dispose);
+    final text = TextEditingController(text: 'Hello');
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: SaveBadgeDialog(
+          textController: text,
+          isInverse: false,
+          animationProvider: animation,
+          speed: SpeedDialProvider(animation),
+        ),
+      ),
+    );
+    expect(find.text('Hello 2'), findsOneWidget);
+  });
+
+  testWidgets('Screen readers can change the speed', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final animation = AnimationBadgeProvider();
+    final speed = SpeedDialProvider(animation)..setDialValue(7);
+    await pumpApp(
+      tester,
+      ChangeNotifierProvider.value(
+          value: speed, child: const Scaffold(body: RadialDial())),
+    );
+    final dial = find.bySemanticsLabel('Speed');
+    tester.semantics.increase(find.semantics.byLabel('Speed'));
+    await settle(tester);
+    expect(speed.getOuterValue(), 8);
+    expect(tester.getSemantics(dial),
+        isSemantics(label: 'Speed', value: '8', hasIncreaseAction: false));
+    semantics.dispose();
+    animation.dispose();
   });
 
   testWidgets('Settings are stored as soon as they change', (tester) async {

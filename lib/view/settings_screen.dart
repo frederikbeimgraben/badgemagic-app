@@ -533,10 +533,11 @@ class SettingsScreenState extends State<SettingsScreen> {
                   if (_controllers.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Row(
+                          Wrap(
                             children: [
                               TextButton(
                                 onPressed: () => provider.selectAll(),

@@ -1,13 +1,19 @@
+import 'dart:convert';
+
 import 'package:badgemagic/storage/badge_text_storage.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
 
 const int _maxSuggestedLength = 40;
 
+/// Most file systems allow 255 bytes. This leaves room for the number and the
+/// file extension.
+const int _maxSuggestedBytes = 200;
+
 final RegExp _clipartPlaceholder = RegExp(r'<<\d+>>');
 final RegExp _unsafeInFilenames = RegExp(r'[<>:"/\\|?*\x00-\x1F]');
 final RegExp _whitespace = RegExp(r'\s+');
 final RegExp _windowsDeviceName =
-    RegExp(r'^(con|prn|aux|nul|com\d|lpt\d)$', caseSensitive: false);
+    RegExp(r'^(con|prn|aux|nul|com\d|lpt\d)(\.|$)', caseSensitive: false);
 final RegExp _trailingDots = RegExp(r'[. ]+$');
 
 /// Suggests a name for a new badge that shows [text].
@@ -25,10 +31,11 @@ String suggestBadgeName(
       .replaceAll(_unsafeInFilenames, ' ')
       .replaceAll(_whitespace, ' ')
       .trim();
-  final shortened = cleaned.characters
-      .take(_maxSuggestedLength)
-      .toString()
-      .replaceAll(_trailingDots, '');
+  var characters = cleaned.characters.take(_maxSuggestedLength);
+  while (utf8.encode(characters.toString()).length > _maxSuggestedBytes) {
+    characters = characters.skipLast(1);
+  }
+  final shortened = characters.toString().replaceAll(_trailingDots, '');
   final base = shortened.isEmpty
       ? fallback
       : _windowsDeviceName.hasMatch(shortened)

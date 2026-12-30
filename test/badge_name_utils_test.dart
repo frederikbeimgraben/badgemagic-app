@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:badgemagic/utils/badge_name_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,10 +24,13 @@ void main() {
 
   test('shortens long text', () {
     expect(suggest('a' * 100).length, 40);
+    expect(utf8.encode(suggest('👨‍👩‍👧‍👦' * 40)).length, lessThan(230));
   });
 
   test('avoids names that are reserved', () {
     expect(suggest('CON'), 'Badge CON');
+    expect(suggest('con.txt'), 'Badge con.txt');
+    expect(suggest('Conference'), 'Conference');
     expect(suggest('badge_original_texts'), 'badge_original_texts 2');
   });
 
