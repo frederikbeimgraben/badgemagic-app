@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:badgemagic/view/widgets/draw_badge.dart';
+import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:extended_text_field/extended_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,11 +89,9 @@ void main() async {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
-      final gridViewCard = find.byWidgetPredicate(
-        (widget) =>
-            widget is Card &&
-            widget.child is Padding &&
-            (widget.child as Padding).child is Image,
+      final gridViewCard = find.descendant(
+        of: find.byType(VectorGridView),
+        matching: find.byType(LedImage),
       );
 
       final targetCard = gridViewCard.at(18);
