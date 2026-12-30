@@ -282,6 +282,10 @@ void main() {
     final fonts = GetIt.instance<FontProvider>();
     await tester.tap(find.byIcon(Icons.format_size));
     await settle(tester);
+    expect(tester.getSemantics(find.text('Medium')),
+        isSemantics(label: 'Medium', isSelected: true, hasTapAction: true));
+    expect(tester.getSemantics(find.text('Large')),
+        isSemantics(label: 'Large', isSelected: false, hasTapAction: true));
     await tester.tap(find.text('Large'));
     await settle(tester);
     expect(fonts.textSize, BadgeTextSize.large);

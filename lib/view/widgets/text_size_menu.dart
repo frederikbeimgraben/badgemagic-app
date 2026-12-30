@@ -84,27 +84,28 @@ class TextSizeMenu extends StatelessWidget {
     BadgeTextSize size,
   ) {
     final selected = fontProvider.textSize == size;
-    return Semantics(
+    return MenuItemButton(
+      onPressed: () {
+        fontProvider.changeTextSize(size);
+        onChanged();
+      },
+      trailingIcon: selected
+          ? Icon(Icons.check, size: 18, color: colorPrimary)
+          : const SizedBox(width: 18),
+      child: Semantics(
         selected: selected,
-        child: MenuItemButton(
-          onPressed: () {
-            fontProvider.changeTextSize(size);
-            onChanged();
-          },
-          trailingIcon: selected
-              ? Icon(Icons.check, size: 18, color: colorPrimary)
-              : const SizedBox(width: 18),
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 4.h),
-            child: Text(
-              _label(l10n, size),
-              style: TextStyle(
-                fontSize: 14,
-                color: selected ? colorPrimary : colorTextStrong,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-              ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 4.h),
+          child: Text(
+            _label(l10n, size),
+            style: TextStyle(
+              fontSize: 14,
+              color: selected ? colorPrimary : colorTextStrong,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
             ),
           ),
-        ));
+        ),
+      ),
+    );
   }
 }
