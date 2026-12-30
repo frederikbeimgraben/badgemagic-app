@@ -203,6 +203,7 @@
   "unnamedBadge": "Unnamed badge",
   "sendTo": "Send to:",
   "change": "Change",
+  "changeSendTarget": "Change the badge to send to",
   "askEveryTime": "Ask every time",
   "askEveryTimeHint": "Choose from the badges nearby when you send",
   "firstBadgeFound": "First badge found",

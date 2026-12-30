@@ -51,14 +51,14 @@ class SendTargetLine extends StatelessWidget {
                 ),
               ],
             ),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ),
         TextButton(
           onPressed: () => showSendTargetSheet(context),
           style: TextButton.styleFrom(foregroundColor: colorPrimary),
-          child: Text(l10n.change),
+          child: Text(l10n.change, semanticsLabel: l10n.changeSendTarget),
         ),
       ],
     );
@@ -154,6 +154,15 @@ class _SendTargetSheetState extends State<_SendTargetSheet> {
     _search();
   }
 
+  /// Ends the search before the sheet slides out, because a transfer can start
+  /// while it does.
+  void _onPop(bool didPop) {
+    if (!didPop) return;
+    _closing = true;
+    _searchEnd?.cancel();
+    _scanner.stop();
+  }
+
   Future<void> _choose(SendTarget target, {String? id, String? name}) async {
     // A second tap would close the screen below as well.
     if (_closing) return;
@@ -167,69 +176,75 @@ class _SendTargetSheetState extends State<_SendTargetSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListenableBuilder(
-        listenable: Listenable.merge([_scanner, _settings]),
-        builder: (context, _) => SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(l10n.sendTo, style: _titleStyle(18)),
-              ),
-              _option(
-                isSelected: _settings.sendTarget == SendTarget.ask,
-                title: l10n.askEveryTime,
-                subtitle: l10n.askEveryTimeHint,
-                onTap: () => _choose(SendTarget.ask),
-              ),
-              _option(
-                isSelected: _settings.sendTarget == SendTarget.first,
-                title: l10n.firstBadgeFound,
-                subtitle: l10n.firstBadgeFoundHint,
-                onTap: () => _choose(SendTarget.first),
-              ),
-              const Divider(),
-              Padding(
-                padding: const EdgeInsets.only(left: 16, right: 8),
-                child: SizedBox(
-                  height: 48,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(l10n.badgesNearby, style: _titleStyle(14)),
-                      ),
-                      if (_isSearching)
-                        const Padding(
-                          padding: EdgeInsets.only(right: 8),
-                          child: SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: indicatorColor),
-                          ),
-                        )
-                      else
-                        TextButton(
-                          onPressed: _searchAgain,
-                          style: TextButton.styleFrom(
-                              foregroundColor: colorPrimary),
-                          child: Text(l10n.scanAgain),
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) => _onPop(didPop),
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_scanner, _settings]),
+          builder: (context, _) => SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(l10n.sendTo, style: _titleStyle(18)),
+                ),
+                _option(
+                  isSelected: _settings.sendTarget == SendTarget.ask,
+                  title: l10n.askEveryTime,
+                  subtitle: l10n.askEveryTimeHint,
+                  onTap: () => _choose(SendTarget.ask),
+                ),
+                _option(
+                  isSelected: _settings.sendTarget == SendTarget.first,
+                  title: l10n.firstBadgeFound,
+                  subtitle: l10n.firstBadgeFoundHint,
+                  onTap: () => _choose(SendTarget.first),
+                ),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.only(left: 16, right: 8),
+                  child: SizedBox(
+                    height: 48,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child:
+                              Text(l10n.badgesNearby, style: _titleStyle(14)),
                         ),
-                    ],
+                        if (_isSearching)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                  semanticsLabel: l10n.searchingDeviceBLE,
+                                  strokeWidth: 2,
+                                  color: indicatorColor),
+                            ),
+                          )
+                        else
+                          TextButton(
+                            onPressed: _searchAgain,
+                            style: TextButton.styleFrom(
+                                foregroundColor: colorPrimary),
+                            child: Text(l10n.scanAgain),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              ..._badges(),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Text(_error!,
-                      style: const TextStyle(color: colorTextSecondary)),
-                ),
-              const SizedBox(height: 8),
-            ],
+                ..._badges(),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Text(_error!,
+                        style: const TextStyle(color: colorTextSecondary)),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
       ),

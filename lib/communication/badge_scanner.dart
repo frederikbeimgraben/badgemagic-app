@@ -21,6 +21,7 @@ class BadgeScanner extends ChangeNotifier {
   final Map<String, BleDevice> _badges = {};
   final Completer<bool> _firstBadge = Completer<bool>();
   StreamSubscription<BleDevice>? _subscription;
+  bool _isScanning = false;
 
   BadgeScanner({
     required this.mode,
@@ -42,6 +43,7 @@ class BadgeScanner extends ChangeNotifier {
     await UniversalBle.stopScan();
     _subscription =
         UniversalBle.scanStream.listen(_onDevice, onError: _onError);
+    _isScanning = true;
     await UniversalBle.startScan(
       scanFilter: ScanFilter(withServices: [serviceUuid]),
     );
@@ -55,7 +57,12 @@ class BadgeScanner extends ChangeNotifier {
     final subscription = _subscription;
     _subscription = null;
     if (!_firstBadge.isCompleted) _firstBadge.complete(false);
+    // All scanners share one scan, so a late or second stop would end the
+    // scan of the next one.
+    final wasScanning = _isScanning;
+    _isScanning = false;
     await subscription?.cancel();
+    if (!wasScanning) return;
     try {
       await UniversalBle.stopScan();
     } catch (e) {

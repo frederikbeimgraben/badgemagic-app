@@ -10,6 +10,7 @@
   "unnamedBadge": "নামহীন ব্যাজ",
   "sendTo": "যেখানে পাঠাবেন:",
   "change": "পরিবর্তন",
+  "changeSendTarget": "যে ব্যাজে পাঠাবেন তা পরিবর্তন করুন",
   "askEveryTime": "প্রতিবার জিজ্ঞাসা করুন",
   "askEveryTimeHint": "পাঠানোর সময় কাছের ব্যাজ থেকে বেছে নিন",
   "firstBadgeFound": "প্রথম পাওয়া ব্যাজ",

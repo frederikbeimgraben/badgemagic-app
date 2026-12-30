@@ -10,6 +10,7 @@
   "unnamedBadge": "Badge senza nome",
   "sendTo": "Invia a:",
   "change": "Cambia",
+  "changeSendTarget": "Cambia il badge a cui inviare",
   "askEveryTime": "Chiedi ogni volta",
   "askEveryTimeHint": "Scegli tra i badge vicini al momento dell'invio",
   "firstBadgeFound": "Primo badge trovato",

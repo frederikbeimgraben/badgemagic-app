@@ -17,8 +17,16 @@ Future<String?> prepareBluetooth() async {
   }
 
   if (await _isBluetoothOn()) return null;
+  final turnedOn = UniversalBle.availabilityStream
+      .firstWhere((state) => state == AvailabilityState.poweredOn);
+  // Nobody waits for it if turning on fails.
+  turnedOn.ignore();
   try {
-    await UniversalBle.enableBluetooth();
+    final accepted = await UniversalBle.enableBluetooth();
+    // The new state can arrive a moment later.
+    if (accepted && !await _isBluetoothOn()) {
+      await turnedOn.timeout(const Duration(seconds: 2));
+    }
   } catch (e) {
     logger.w('Could not turn on Bluetooth: $e');
   }

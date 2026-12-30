@@ -32,6 +32,7 @@ class _FakeBle extends UniversalBlePlatform {
   Duration availabilityTime = Duration.zero;
   bool poweredOn = true;
   bool canTurnOn = true;
+  Duration turnOnTime = Duration.zero;
   final Set<String> connected = {};
 
   /// The badges that were written to, in order and without repeats.
@@ -54,7 +55,15 @@ class _FakeBle extends UniversalBlePlatform {
   }
 
   @override
-  Future<bool> enableBluetooth() async => poweredOn = canTurnOn;
+  Future<bool> enableBluetooth() async {
+    if (canTurnOn) {
+      unawaited(Future<void>.delayed(turnOnTime, () {
+        poweredOn = true;
+        updateAvailability(AvailabilityState.poweredOn);
+      }));
+    }
+    return canTurnOn;
+  }
 
   @override
   Future<void> startScan(
@@ -658,6 +667,47 @@ void main() {
       expect(settings().sendTarget, SendTarget.ask);
     });
 
+    for (final (name, chooses) in [
+      ('choosing a badge', true),
+      ('closing the list', false),
+    ]) {
+      testWidgets('a transfer right after $name keeps its search',
+          (tester) async {
+        await openTargets(tester);
+        ble.advertise(badgeA);
+        await settle(tester);
+        chooses
+            ? await tester.tap(find.text(badgeA))
+            : await tester.tapAt(const Offset(180, 10));
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        // The sheet still slides out over the button.
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Send'))
+            .onPressed!();
+        await settle(tester, seconds: 2);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(ble.scanning, isTrue);
+        await settle(tester, seconds: 16);
+      });
+    }
+
+    testWidgets('fits next to long names and big letters', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openTargets(tester);
+      ble.advertise(badgeA, name: 'A badge with a very long name');
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(badgeA));
+      await tester.pump();
+      await tester.tap(find.text(badgeA));
+      await settle(tester);
+      expect(line('A badge with'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('says that Bluetooth is off', (tester) async {
       ble
         ..poweredOn = false
@@ -673,8 +723,14 @@ void main() {
 
     testWidgets('a transfer goes on after Bluetooth was turned on',
         (tester) async {
-      ble.poweredOn = false;
-      await search(tester);
+      ble
+        ..poweredOn = false
+        ..turnOnTime = const Duration(milliseconds: 500);
+      await pumpApp(tester, 360);
+      await tester.tap(find.text('Send'));
+      await settle(tester, seconds: 2);
+      ble.advertise(badgeA);
+      await settle(tester);
       expect(find.text(badgeA), findsOneWidget);
     });
   });

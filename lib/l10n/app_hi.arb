@@ -7,6 +7,7 @@
   "unnamedBadge": "बिना नाम का बैज",
   "sendTo": "यहाँ भेजें:",
   "change": "बदलें",
+  "changeSendTarget": "भेजने के लिए बैज बदलें",
   "askEveryTime": "हर बार पूछें",
   "askEveryTimeHint": "भेजते समय आस-पास के बैज में से चुनें",
   "firstBadgeFound": "सबसे पहले मिला बैज",

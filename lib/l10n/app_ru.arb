@@ -212,6 +212,7 @@
   "unnamedBadge": "Бейдж без имени",
   "sendTo": "Отправить на:",
   "change": "Изменить",
+  "changeSendTarget": "Изменить бейдж для отправки",
   "askEveryTime": "Спрашивать каждый раз",
   "askEveryTimeHint": "Выбирать из бейджей рядом при отправке",
   "firstBadgeFound": "Первый найденный бейдж",
