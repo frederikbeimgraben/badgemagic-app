@@ -140,8 +140,7 @@ void main() {
     });
 
     test('repeat like the preview', () {
-      // Cycle (21) has fewer frames than its preview.
-      for (int i = 9; i <= 20; i++) {
+      for (int i = 9; i <= 21; i++) {
         final animation = animationMap[i]!;
         // Their previews have details that repeat later, or never.
         if (animation is PacmanClassicAnimation ||
@@ -329,10 +328,5 @@ void main() {
       22,
       23
     ]);
-  });
-
-  test('the preview runs at the speed of the badge', () {
-    expect(LoopAnimation.frameDuration(1), const Duration(seconds: 1));
-    expect(LoopAnimation.frameDuration(8), const Duration(milliseconds: 125));
   });
 }

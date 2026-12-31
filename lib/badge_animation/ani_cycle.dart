@@ -6,7 +6,9 @@ class CycleAnimation extends BadgeAnimation {
   static const int badgeWidth = 44;
   static const int cycleHeight = 11;
   static const int cycleWidth = 20;
-  static const int previewFramesPerCycle = 64;
+
+  /// Not more than the badge can play, so that it rides as fast as here.
+  static const int framesPerCycle = 42;
 
   static final List<List<int>> cycleMatrix = [
     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
@@ -43,18 +45,17 @@ class CycleAnimation extends BadgeAnimation {
   }
 
   int _calculateCycleX(int animationIndex) {
-    int frame = animationIndex % previewFramesPerCycle;
+    int frame = animationIndex % framesPerCycle;
 
-    if (frame < previewFramesPerCycle / 2) {
-      double progress = frame / (previewFramesPerCycle / 2 - 1);
+    if (frame < framesPerCycle / 2) {
+      double progress = frame / (framesPerCycle / 2 - 1);
       double easedProgress = _easeInOut(progress);
       int startX = -cycleWidth;
       int endX = badgeWidth;
       int cycleX = startX + (easedProgress * (endX - startX)).round();
       return cycleX;
     } else {
-      double progress =
-          (frame - previewFramesPerCycle / 2) / (previewFramesPerCycle / 2 - 1);
+      double progress = (frame - framesPerCycle / 2) / (framesPerCycle / 2 - 1);
       double easedProgress = _easeInOut(progress);
       int startX = badgeWidth;
       int endX = -cycleWidth;
@@ -68,13 +69,13 @@ class CycleAnimation extends BadgeAnimation {
   }
 
   bool _shouldFlipCycle(int animationIndex) {
-    int frame = animationIndex % previewFramesPerCycle;
-    return frame >= previewFramesPerCycle / 2;
+    int frame = animationIndex % framesPerCycle;
+    return frame >= framesPerCycle / 2;
   }
 
   int _calculateWheelBounce(int animationIndex) {
-    int frame = animationIndex % previewFramesPerCycle;
-    double progress = frame / previewFramesPerCycle;
+    int frame = animationIndex % framesPerCycle;
+    double progress = frame / framesPerCycle;
     double bounce = sin(progress * 2 * pi) * 0.5;
     return bounce.round();
   }

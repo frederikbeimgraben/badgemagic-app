@@ -10,17 +10,19 @@ class LaserAnimation extends BadgeAnimation {
 
     int framesCount = (newWidth / badgeWidth).ceil();
 
-    int currentFrame = (animationIndex ~/ badgeWidth) % framesCount;
+    // Each page appears, stays and disappears.
+    var totalAnimationLength = badgeWidth * 3;
+    int currentFrame = (animationIndex ~/ totalAnimationLength) % framesCount;
 
     int startCol = currentFrame * badgeWidth;
 
     int horizontalOffset =
         framesCount > 1 ? 0 : centeredOffset(processGrid, badgeWidth);
 
-    var totalAnimationLength = badgeWidth * 2;
     int frame = animationIndex % totalAnimationLength;
     var firstHalf = frame < badgeWidth;
-    var secondHalf = frame >= badgeWidth;
+    var isStill = frame >= badgeWidth && frame < badgeWidth * 2;
+    var secondHalf = frame >= badgeWidth * 2;
     var index = frame % badgeWidth;
 
     if (firstHalf) {
@@ -49,6 +51,17 @@ class LaserAnimation extends BadgeAnimation {
               (i + horizontalOffset) >= 0 &&
               (i + horizontalOffset) < badgeWidth) {
             canvas[j][i + horizontalOffset] = processGrid[j][sourceCol];
+          }
+        }
+      }
+    }
+
+    if (isStill) {
+      for (int i = 0; i < newHeight; i++) {
+        for (int x = 0; x < badgeWidth; x++) {
+          int sourceCol = startCol + x - horizontalOffset;
+          if (sourceCol >= 0 && sourceCol < newWidth) {
+            canvas[i][x] = processGrid[i][sourceCol];
           }
         }
       }

@@ -26,7 +26,7 @@ class DataTransferManager {
 
   /// Whether the connected badge has the open firmware, or null over USB, where
   /// that is unknown.
-  bool? get _isOpenFirmware {
+  bool? get isOpenFirmware {
     if (isNextGenBadge == true) return true;
     if (connectedDevice == null) return null;
     // In case the open firmware is too old for the next-gen service.
@@ -35,7 +35,7 @@ class DataTransferManager {
   }
 
   Future<List<List<int>>> generateDataChunk() async {
-    final isOpenFirmware = _isOpenFirmware;
+    final isOpenFirmware = this.isOpenFirmware;
     return converter.convert(Data(messages: [
       for (final message in data.messages)
         messageForBadge(

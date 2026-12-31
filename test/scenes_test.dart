@@ -206,6 +206,39 @@ void main() {
     });
   }
 
+  testWidgets('the small previews play at the speed of the badge',
+      (tester) async {
+    await openCreate(tester);
+    await openTab(tester, 'scenes');
+    final tile = find.descendant(
+        of: find.byKey(const ValueKey('ani_18')),
+        matching: find.byType(CustomPaint));
+    // The painter is new for every frame.
+    Future<int> interval() async {
+      Future<int> untilChange() async {
+        final before = tester.widget<CustomPaint>(tile.last).painter;
+        for (int ms = 1; ms <= 2000; ms++) {
+          await tester.pump(const Duration(milliseconds: 1));
+          final painter = tester.widget<CustomPaint>(tile.last).painter;
+          if (painter!.shouldRepaint(before!)) return ms;
+        }
+        fail('The small preview does not move.');
+      }
+
+      await untilChange();
+      return untilChange();
+    }
+
+    expect(await interval(), 1000);
+    tester
+        .element(find.byType(BadgeTextInputField, skipOffstage: false))
+        .read<SpeedDialProvider>()
+        .setDialValue(8);
+    await tester.pump();
+    expect(await interval(), 125);
+    await close(tester);
+  });
+
   testWidgets('scenes have a name for screen readers', (tester) async {
     await openCreate(tester);
     await openTab(tester, 'scenes');

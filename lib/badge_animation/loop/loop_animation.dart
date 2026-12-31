@@ -7,11 +7,6 @@ import 'package:badgemagic/badge_animation/animation_abstract.dart';
 /// a frame must depend on nothing but its number: the preview then shows the
 /// frames that are sent.
 abstract class LoopAnimation extends BadgeAnimation {
-  /// Steps for which the open badge firmware shows each frame in its "animation" mode.
-  static const int _stepsPerFrame = 5;
-  static const int _slowestStepMicroseconds = 200000;
-  static const int _speedLevels = 8;
-
   /// Number of frames before the animation repeats.
   ///
   /// It should be even. See the transfer for how an odd number is sent.
@@ -20,16 +15,6 @@ abstract class LoopAnimation extends BadgeAnimation {
   /// Lights the pixels of [frame], from 0 to [frameCount] - 1, on the blank
   /// [canvas].
   void drawFrame(int frame, List<List<bool>> canvas);
-
-  /// Time for which the open badge firmware shows a frame at [speedLevel], from 1 to 8.
-  static Duration frameDuration(int speedLevel) {
-    final int level = speedLevel.clamp(1, _speedLevels) - 1;
-    const int stepReduction = _slowestStepMicroseconds ~/ _speedLevels;
-    return Duration(
-      microseconds:
-          _stepsPerFrame * (_slowestStepMicroseconds - level * stepReduction),
-    );
-  }
 
   @override
   void processAnimation(

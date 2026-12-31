@@ -1,81 +1,40 @@
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
 
+/// Two lines move from the center to the edges and reveal each page, and at
+/// the end clear the last one.
 class PictureAnimation extends BadgeAnimation {
   @override
   void processAnimation(int badgeHeight, int badgeWidth, int animationIndex,
       List<List<bool>> processGrid, List<List<bool>> canvas) {
-    processGrid = withoutPaddingPage(processGrid, badgeWidth);
-    int newWidth = processGrid[0].length;
-    int newHeight = processGrid.length;
-    int verticalOffset = (badgeHeight - newHeight) ~/ 2;
+    final grid = withoutPaddingPage(processGrid, badgeWidth);
+    final int width = grid[0].length;
+    final int pages = width > badgeWidth ? (width / badgeWidth).ceil() : 1;
+    final int offset = pages > 1 ? 0 : centeredOffset(grid, badgeWidth);
+    final int half = badgeWidth ~/ 2;
 
-    bool isTextTooLong = newWidth > badgeWidth;
+    // Each page takes half of its steps to appear and stays for the others.
+    final int step = animationIndex % (pages * badgeWidth + half);
+    final int page = step ~/ badgeWidth;
+    final int distance = step % badgeWidth;
+    final int leftLine = half - 1 - distance;
+    final int rightLine = half + distance;
 
-    int totalPages = 1;
-    int currentPage = 0;
-    int startColOffset = 0;
-    int horizontalOffset = 0;
-
-    var totalAnimationLength = badgeWidth;
-
-    if (isTextTooLong) {
-      totalPages = (newWidth / badgeWidth).ceil();
-      if (totalPages == 0) totalPages = 1;
-
-      currentPage = (animationIndex ~/ totalAnimationLength) % totalPages;
-      startColOffset = currentPage * badgeWidth;
-    } else {
-      horizontalOffset = centeredOffset(processGrid, badgeWidth);
+    bool isLit(int page, int row, int col) {
+      final int sourceCol = page * badgeWidth + col - offset;
+      return page >= 0 &&
+          page < pages &&
+          row < grid.length &&
+          sourceCol >= 0 &&
+          sourceCol < width &&
+          grid[row][sourceCol];
     }
-
-    int frame = animationIndex % totalAnimationLength;
-    var firstHalf = frame < badgeWidth ~/ 2;
-    var secondHalf = frame >= badgeWidth ~/ 2;
-
-    int leftCenterCol = badgeWidth ~/ 2 - 1;
-    int rightCenterCol = badgeWidth ~/ 2;
-    int maxDistance = leftCenterCol;
-    int currentAnimationIndex = animationIndex % (maxDistance + 1);
-
-    int leftColPos = leftCenterCol - currentAnimationIndex;
-    int rightColPos = rightCenterCol + currentAnimationIndex;
-
-    if (leftColPos < 0) leftColPos += badgeWidth;
-    if (rightColPos >= badgeWidth) rightColPos -= badgeWidth;
 
     for (int i = 0; i < badgeHeight; i++) {
       for (int j = 0; j < badgeWidth; j++) {
-        bool lineShow = false;
-        bool bitmapShowcenter = false;
-        bool bitmapShowOut = false;
-
-        int sourceRow = i - verticalOffset;
-        int sourceCol =
-            isTextTooLong ? (startColOffset + j) : (j - horizontalOffset);
-
-        bool isWithinNewGrid = sourceRow >= 0 &&
-            sourceRow < newHeight &&
-            sourceCol >= 0 &&
-            sourceCol < (isTextTooLong ? newWidth : newWidth);
-
-        if (j == leftColPos || j == rightColPos) {
-          lineShow = true;
-        } else {
-          lineShow = false;
-        }
-
-        if (firstHalf) {
-          if (isWithinNewGrid && j > leftColPos && j < rightColPos) {
-            bitmapShowcenter = processGrid[sourceRow][sourceCol];
-          }
-        }
-        if (secondHalf) {
-          if (isWithinNewGrid && (j < leftColPos || j > rightColPos)) {
-            bitmapShowOut = processGrid[sourceRow][sourceCol];
-          }
-        }
-
-        canvas[i][j] = (lineShow || bitmapShowOut || bitmapShowcenter);
+        final bool isInside = j > leftLine && j < rightLine;
+        canvas[i][j] = j == leftLine ||
+            j == rightLine ||
+            isLit(isInside ? page : page - 1, i, j);
       }
     }
   }

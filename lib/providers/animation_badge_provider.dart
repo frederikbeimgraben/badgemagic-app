@@ -43,7 +43,8 @@ import 'package:badgemagic/badge_effect/badge_effect_abstract.dart';
 import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/badge_effect/invert_led_effect.dart';
 import 'package:badgemagic/badge_effect/marquee_effect.dart';
-import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/others/badge_firmware.dart';
+import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/badge_animation/ani_equalizer.dart';
 import 'package:badgemagic/badge_animation/ani_cycle.dart';
@@ -99,9 +100,20 @@ enum EffectType { flash, invert, marquee }
 class AnimationBadgeProvider extends ChangeNotifier {
   bool _disposed = false;
   int _animationIndex = 0;
-  int _animationSpeed = aniSpeedStrategy(0);
   int _speedLevel = 1;
   Timer? _timer;
+
+  /// Runs while an effect moves, at its own speed like on the badge.
+  Timer? _effectTimer;
+  int _effectTick = 0;
+  Duration? _timerDuration;
+
+  /// The current frame without effects.
+  List<List<bool>> _frame = blankFrame();
+
+  AnimationBadgeProvider() {
+    lastBadgeFirmware.addListener(_onFirmwareChanged);
+  }
 
   List<List<bool>> _paintGrid =
       List.generate(11, (i) => List.generate(44, (j) => false));
@@ -120,7 +132,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
     _gifFrames = frames;
     _isGif = true;
     _animationIndex = 0;
-    _currentAnimation = GifBadgeAnimation(frames);
+    _currentAnimation = GifBadgeAnimation(limitFrames(frames));
     _timer?.cancel();
     startTimer();
     notifyListeners();
@@ -147,21 +159,26 @@ class AnimationBadgeProvider extends ChangeNotifier {
   bool get _isDrawnByApp => isGifActive || isSpecialAnimationSelected();
 
   void calculateDuration(int speed) {
-    final Duration oldDuration = _frameDuration;
     _speedLevel = speed;
-    const int originalBase = 200000;
-    const int minSpeed = 25000;
-    _animationSpeed =
-        originalBase - ((speed - 1) * (originalBase - minSpeed) ~/ 8);
-    if (_frameDuration != oldDuration) {
-      _timer?.cancel();
-      startTimer();
-    }
+    if (_frameDuration != _timerDuration) startTimer();
+    notifyListeners();
   }
 
-  Duration get _frameDuration => _isDrawnByApp
-      ? LoopAnimation.frameDuration(_speedLevel)
-      : Duration(microseconds: _animationSpeed);
+  void _onFirmwareChanged() {
+    if ((_timer?.isActive ?? false) && _frameDuration != _timerDuration) {
+      startTimer();
+    }
+    notifyListeners();
+  }
+
+  /// Time for which the badge shows each frame of a scene.
+  Duration get sceneFrameDuration =>
+      lastBadgeFirmware.value.frameDuration(_speedLevel);
+
+  Duration get _frameDuration =>
+      _isDrawnByApp || _currentAnimation is SplittingAnimation
+          ? sceneFrameDuration
+          : BadgeFirmware.stepDuration(_speedLevel);
 
   List<List<bool>> _newGrid =
       List.generate(11, (i) => List.generate(44, (j) => false));
@@ -179,17 +196,20 @@ class AnimationBadgeProvider extends ChangeNotifier {
   /// Clears all currently active effects
   void clearAllEffects() {
     _currentEffect.clear();
+    _updateEffectTimer();
     notifyListeners();
   }
 
   void addEffect(BadgeEffect? effect) {
     _currentEffect.add(effect);
+    _updateEffectTimer();
     logger.i("Effect Added: $effect : $_currentEffect");
     notifyListeners();
   }
 
   void removeEffect(BadgeEffect? effect) {
     _currentEffect.remove(effect);
+    _updateEffectTimer();
     notifyListeners();
   }
 
@@ -206,6 +226,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
   void stopAnimation() {
     logger.d("Timer stopped  ${_timer?.tick.toString()}");
     _timer?.cancel();
+    _effectTimer?.cancel();
 
     _animationIndex = 0;
   }
@@ -214,6 +235,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
     stopAnimation();
     clearGif();
     _currentAnimation = LeftAnimation();
+    _frame = blankFrame();
     _paintGrid = List.generate(11, (i) => List.generate(44, (j) => false));
     _newGrid = List.generate(11, (i) => List.generate(44, (j) => false));
     logger.d("All animations stopped");
@@ -236,7 +258,9 @@ class AnimationBadgeProvider extends ChangeNotifier {
     _disposed = true;
     if (identical(_holder, this)) _holder = null;
     unawaited(_releaseConnection(_ngDevice));
+    lastBadgeFirmware.removeListener(_onFirmwareChanged);
     _timer?.cancel();
+    _effectTimer?.cancel();
     _cancelNgConnectionSubscription();
     _ngNotifySubscription?.cancel();
     _ngNotifySubscription = null;
@@ -247,7 +271,13 @@ class AnimationBadgeProvider extends ChangeNotifier {
   }
 
   void startTimer() {
-    _timer = Timer.periodic(_frameDuration, (Timer timer) {
+    _timer?.cancel();
+    _timerDuration = _frameDuration;
+    int lastTick = 0;
+    _timer = Timer.periodic(_timerDuration!, (Timer timer) {
+      // A slow phone misses ticks. Leaving out frames keeps the speed.
+      _animationIndex += timer.tick - lastTick - 1;
+      lastTick = timer.tick;
       renderGrid(getNewGrid());
       if (_currentAnimation is CupidAnimation) {
         int frameLimit =
@@ -257,6 +287,21 @@ class AnimationBadgeProvider extends ChangeNotifier {
         _animationIndex++;
       }
     });
+    _updateEffectTimer();
+  }
+
+  void _updateEffectTimer() {
+    final isNeeded = (_timer?.isActive ?? false) &&
+        _currentEffect
+            .any((effect) => effect is FlashEffect || effect is MarqueeEffect);
+    if (!isNeeded) {
+      _effectTimer?.cancel();
+    } else if (!(_effectTimer?.isActive ?? false)) {
+      _effectTimer = Timer.periodic(BadgeEffect.tickDuration, (timer) {
+        _effectTick = timer.tick;
+        _paintFrame();
+      });
+    }
   }
 
   void setAnimationMode(BadgeAnimation? animation) {
@@ -450,8 +495,18 @@ class AnimationBadgeProvider extends ChangeNotifier {
       LoopAnimation.invert(canvas);
     }
 
+    _frame = canvas;
+    _paintFrame();
+  }
+
+  /// Shows the current frame with the effects.
+  void _paintFrame() {
+    final canvas = [
+      for (final row in _frame) [...row]
+    ];
     for (var effect in _currentEffect) {
-      effect?.processEffect(_animationIndex, canvas, badgeHeight, badgeWidth);
+      effect?.processEffect(
+          _effectTick, canvas, canvas.length, canvas[0].length);
     }
 
     _paintGrid = canvas;

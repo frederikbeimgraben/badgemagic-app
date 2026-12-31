@@ -1,29 +1,22 @@
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
 
+/// Shows a text page by page in the "animation" mode of the badge, so each
+/// index is a whole frame and not a step.
 class SplittingAnimation extends BadgeAnimation {
   @override
   void processAnimation(int badgeHeight, int badgeWidth, int animationIndex,
       List<List<bool>> processGrid, List<List<bool>> canvas) {
-    int newGridHeight = processGrid.length;
-    int newGridWidth = processGrid[0].length;
+    final int height = processGrid.length;
+    final int width = processGrid[0].length;
     final int frameStride =
-        (newGridWidth > badgeWidth && newGridWidth % 48 == 0) ? 48 : badgeWidth;
+        (width > badgeWidth && width % 48 == 0) ? 48 : badgeWidth;
+    final int framesCount = width == 0 ? 1 : (width / frameStride).ceil();
+    final int startCol = animationIndex % framesCount * frameStride;
 
     for (int i = 0; i < badgeHeight; i++) {
       for (int j = 0; j < badgeWidth; j++) {
-        int framesCount = (newGridWidth / frameStride).ceil();
-        if (framesCount == 0) framesCount = 1;
-
-        int currentcountFrame = animationIndex ~/ badgeWidth % framesCount;
-
-        int startCol = currentcountFrame * frameStride;
-
-        bool isNewGridCell = i < newGridHeight && (startCol + j) < newGridWidth;
-
-        bool animationCondition =
-            (isNewGridCell && processGrid[i][startCol + j]);
-
-        canvas[i][j] = animationCondition;
+        canvas[i][j] =
+            i < height && startCol + j < width && processGrid[i][startCol + j];
       }
     }
   }
