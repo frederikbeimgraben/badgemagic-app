@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/localization_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:badgemagic/providers/draw_badge_provider.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
@@ -37,11 +34,9 @@ class DrawBadge extends StatefulWidget {
   State<DrawBadge> createState() => _DrawBadgeState();
 }
 
-bool isDesktop =
-    kIsWeb || Platform.isWindows || Platform.isMacOS || Platform.isLinux;
-
 class _DrawBadgeState extends State<DrawBadge> {
-  var drawToggle = DrawBadgeProvider();
+  late final DrawBadgeProvider drawToggle =
+      DrawBadgeProvider.forDrawing(widget.badgeGrid);
   bool _showShapeOptions = false;
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
@@ -49,12 +44,14 @@ class _DrawBadgeState extends State<DrawBadge> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _setLandscapeOrientation();
+    // A square grid fits a phone held upright, a wide drawing does not.
+    if (!drawToggle.isSquare) _setLandscapeOrientation();
   }
 
   @override
   void dispose() {
     _resetPortraitOrientation();
+    drawToggle.dispose();
     super.dispose();
   }
 
@@ -117,12 +114,15 @@ class _DrawBadgeState extends State<DrawBadge> {
     final croppedBytes = await showImageCropScreen(
       context,
       imageBytes,
-      aspectRatio: 44 / 11,
+      aspectRatio: drawToggle.cols / drawToggle.rows,
     );
     if (croppedBytes == null) return;
 
-    final convertedGrid =
-        ImageToBadgeConverter.convertBytesToGrid(croppedBytes);
+    final convertedGrid = ImageToBadgeConverter.convertBytesToGrid(
+      croppedBytes,
+      targetRows: drawToggle.rows,
+      targetCols: drawToggle.cols,
+    );
 
     if (convertedGrid != null) {
       setState(() {
@@ -144,174 +144,46 @@ class _DrawBadgeState extends State<DrawBadge> {
         builder: (context, constraints) {
           double width = constraints.maxWidth;
 
-          double buttonTextSize = (width * 0.012).clamp(9.0, 14.0);
-          double iconSize = (width * 0.025).clamp(18.0, 26.0);
+          // A phone held upright has no room for all tools in one row.
+          final bool isNarrow = width < 600 && constraints.maxHeight > width;
+          double buttonTextSize =
+              isNarrow ? 12 : (width * 0.012).clamp(9.0, 14.0);
+          double iconSize = isNarrow ? 24 : (width * 0.025).clamp(18.0, 26.0);
+          final tools = _tools(fileHelper, iconSize, buttonTextSize);
+          final int toolsPerRow = isNarrow ? 4 : tools.length;
 
           return Column(
             key: const Key(drawBadgeScreen),
             children: [
               const SizedBox(height: 8),
-              isDesktop
-                  ? Expanded(
-                      flex: 8,
-                      child: SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 8.0),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: AspectRatio(
-                                aspectRatio: 44 / 13,
-                                child: BMBadge(
-                                  providerInit: (provider) =>
-                                      drawToggle = provider,
-                                  badgeGrid: widget.badgeGrid
-                                      ?.map(
-                                          (e) => e.map((e) => e == 1).toList())
-                                      .toList(),
-                                ),
-                              ),
-                            ),
-                          )))
-                  : Expanded(
-                      flex: 6,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                        child: BMBadge(
-                          providerInit: (provider) => drawToggle = provider,
-                          badgeGrid: widget.badgeGrid
-                              ?.map((e) => e.map((e) => e == 1).toList())
-                              .toList(),
-                        ),
-                      ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: drawToggle.cols / drawToggle.rows,
+                      child: BMBadge(provider: drawToggle),
                     ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    Expanded(
-                      child: DrawToolButton(
-                        icon: Icons.edit,
-                        label: l10n.draw,
-                        tint: drawToggle.isDrawing
-                            ? colorPrimary
-                            : colorOnSurface,
-                        iconSize: iconSize,
-                        fontSize: buttonTextSize,
-                        onPressed: () => setState(() {
-                          drawToggle.toggleIsDrawing(true);
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: DrawToolButton(
-                        iconAsset: 'assets/icons/eraser.svg',
-                        label: l10n.erase,
-                        tint: !drawToggle.isDrawing
-                            ? colorPrimary
-                            : colorOnSurface,
-                        iconSize: iconSize,
-                        fontSize: buttonTextSize,
-                        onPressed: () => setState(() {
-                          drawToggle.toggleIsDrawing(false);
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: DrawToolButton(
-                        icon: Icons.refresh,
-                        label: l10n.reset,
-                        tint: colorOnSurface,
-                        iconSize: iconSize,
-                        fontSize: buttonTextSize,
-                        onPressed: () => setState(() {
-                          drawToggle.resetDrawViewGrid();
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: DrawToolButton(
-                        icon: Icons.save,
-                        label: l10n.save,
-                        tint: colorOnSurface,
-                        iconSize: iconSize,
-                        fontSize: buttonTextSize,
-                        onPressed: () => _saveBadge(fileHelper),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: DrawToolButton(
-                        icon: Icons.image,
-                        label: l10n.import,
-                        tint: colorOnSurface,
-                        iconSize: iconSize,
-                        fontSize: buttonTextSize,
-                        onPressed: _importImage,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: DrawToolButton(
-                        icon: Icons.category,
-                        label: l10n.shapes,
-                        tint: _showShapeOptions ? colorPrimary : colorOnSurface,
-                        iconSize: iconSize,
-                        fontSize: buttonTextSize,
-                        onPressed: () => setState(() {
-                          _showShapeOptions = !_showShapeOptions;
-                          if (!_showShapeOptions) {
-                            drawToggle.setShape(DrawShape.freehand);
-                          }
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: AnimatedBuilder(
-                        animation: drawToggle,
-                        builder: (context, _) {
-                          final bool canUndo = drawToggle.canUndo;
-                          return DrawToolButton(
-                            icon: Icons.undo,
-                            label: l10n.undo,
-                            tint: canUndo ? colorOnSurface : colorDisabled,
-                            iconSize: iconSize,
-                            fontSize: buttonTextSize,
-                            onPressed: canUndo ? () => drawToggle.undo() : null,
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: AnimatedBuilder(
-                        animation: drawToggle,
-                        builder: (context, _) {
-                          final bool canRedo = drawToggle.canRedo;
-                          return DrawToolButton(
-                            icon: Icons.redo,
-                            label: l10n.redo,
-                            tint: canRedo ? colorOnSurface : colorDisabled,
-                            iconSize: iconSize,
-                            fontSize: buttonTextSize,
-                            onPressed: canRedo ? drawToggle.redo : null,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
+              for (int i = 0; i < tools.length; i += toolsPerRow)
+                Padding(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: isNarrow ? 8.0 : 20.0),
+                  child: Row(
+                    spacing: 4,
+                    children: [
+                      for (final tool in tools.skip(i).take(toolsPerRow))
+                        Expanded(child: tool),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
               if (_showShapeOptions)
                 DrawShapeOptionsBar(
+                  isNarrow: isNarrow,
                   selectedShape: drawToggle.selectedShape,
                   onSelect: (shape) => setState(() {
                     drawToggle.setShape(shape);
@@ -325,5 +197,98 @@ class _DrawBadgeState extends State<DrawBadge> {
         },
       ),
     );
+  }
+
+  List<Widget> _tools(
+      FileHelper fileHelper, double iconSize, double buttonTextSize) {
+    return [
+      DrawToolButton(
+        icon: Icons.edit,
+        label: l10n.draw,
+        tint: drawToggle.isDrawing ? colorPrimary : colorOnSurface,
+        iconSize: iconSize,
+        fontSize: buttonTextSize,
+        onPressed: () => setState(() {
+          drawToggle.toggleIsDrawing(true);
+        }),
+      ),
+      DrawToolButton(
+        iconAsset: 'assets/icons/eraser.svg',
+        label: l10n.erase,
+        tint: !drawToggle.isDrawing ? colorPrimary : colorOnSurface,
+        iconSize: iconSize,
+        fontSize: buttonTextSize,
+        onPressed: () => setState(() {
+          drawToggle.toggleIsDrawing(false);
+        }),
+      ),
+      DrawToolButton(
+        icon: Icons.refresh,
+        label: l10n.reset,
+        tint: colorOnSurface,
+        iconSize: iconSize,
+        fontSize: buttonTextSize,
+        onPressed: () => setState(() {
+          drawToggle.resetDrawViewGrid();
+        }),
+      ),
+      DrawToolButton(
+        icon: Icons.save,
+        label: l10n.save,
+        tint: colorOnSurface,
+        iconSize: iconSize,
+        fontSize: buttonTextSize,
+        onPressed: () => _saveBadge(fileHelper),
+      ),
+      DrawToolButton(
+        icon: Icons.image,
+        label: l10n.import,
+        tint: colorOnSurface,
+        iconSize: iconSize,
+        fontSize: buttonTextSize,
+        onPressed: _importImage,
+      ),
+      DrawToolButton(
+        icon: Icons.category,
+        label: l10n.shapes,
+        tint: _showShapeOptions ? colorPrimary : colorOnSurface,
+        iconSize: iconSize,
+        fontSize: buttonTextSize,
+        onPressed: () => setState(() {
+          _showShapeOptions = !_showShapeOptions;
+          if (!_showShapeOptions) {
+            drawToggle.setShape(DrawShape.freehand);
+          }
+        }),
+      ),
+      AnimatedBuilder(
+        animation: drawToggle,
+        builder: (context, _) {
+          final bool canUndo = drawToggle.canUndo;
+          return DrawToolButton(
+            icon: Icons.undo,
+            label: l10n.undo,
+            tint: canUndo ? colorOnSurface : colorDisabled,
+            iconSize: iconSize,
+            fontSize: buttonTextSize,
+            onPressed: canUndo ? () => drawToggle.undo() : null,
+          );
+        },
+      ),
+      AnimatedBuilder(
+        animation: drawToggle,
+        builder: (context, _) {
+          final bool canRedo = drawToggle.canRedo;
+          return DrawToolButton(
+            icon: Icons.redo,
+            label: l10n.redo,
+            tint: canRedo ? colorOnSurface : colorDisabled,
+            iconSize: iconSize,
+            fontSize: buttonTextSize,
+            onPressed: canRedo ? drawToggle.redo : null,
+          );
+        },
+      ),
+    ];
   }
 }

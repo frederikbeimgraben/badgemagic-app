@@ -26,7 +26,7 @@ class DrawToolButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
         minimumSize: const Size(60, 40),
       ),
       child: Column(
