@@ -1,3 +1,4 @@
+import 'package:badgemagic/others/app_logger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -66,6 +67,11 @@ Future<void> loadLastBadgeFirmware() async {
 
 Future<void> rememberBadgeFirmware(BadgeFirmware firmware) async {
   lastBadgeFirmware.value = firmware;
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool(_openFirmwareKey, firmware == BadgeFirmware.open);
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_openFirmwareKey, firmware == BadgeFirmware.open);
+  } catch (e) {
+    // Only the preview needs it, so the transfer still counts as successful.
+    logger.w('Could not store the firmware of the badge: $e');
+  }
 }

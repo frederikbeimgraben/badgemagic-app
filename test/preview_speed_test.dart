@@ -88,6 +88,20 @@ void main() {
     provider.dispose();
   });
 
+  testWidgets('a stopped preview stays still when the firmware changes',
+      (tester) async {
+    final provider = AnimationBadgeProvider()
+      ..calculateDuration(8)
+      ..setAnimationMode(animationMap[10]);
+    await tester.pump(const Duration(seconds: 1));
+    provider.stopAnimation();
+    final before = provider.getPaintGrid();
+    lastBadgeFirmware.value = BadgeFirmware.open;
+    await tester.pump(const Duration(seconds: 1));
+    expect(provider.getPaintGrid(), same(before));
+    provider.dispose();
+  });
+
   testWidgets('effects have their own speed', (tester) async {
     for (final speed in [1, 8]) {
       final provider = AnimationBadgeProvider()

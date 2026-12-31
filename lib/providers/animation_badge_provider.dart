@@ -43,7 +43,6 @@ import 'package:badgemagic/badge_effect/badge_effect_abstract.dart';
 import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/badge_effect/invert_led_effect.dart';
 import 'package:badgemagic/badge_effect/marquee_effect.dart';
-import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/badge_firmware.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:material_ui/material_ui.dart';
