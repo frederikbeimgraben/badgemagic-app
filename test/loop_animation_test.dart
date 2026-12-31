@@ -9,7 +9,6 @@ import 'package:badgemagic/badge_effect/invert_led_effect.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/speed.dart';
-import 'package:badgemagic/others/badge_firmware.dart';
 import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
@@ -51,10 +50,6 @@ List<List<bool>> preview(BadgeAnimation animation, int index) {
 }
 
 void main() {
-  // Its times are easier to read.
-  setUp(() => lastBadgeFirmware.value = BadgeFirmware.open);
-  tearDown(() => lastBadgeFirmware.value = BadgeFirmware.manufacturer);
-
   final animations = animationMap.values.whereType<LoopAnimation>().toList();
 
   test('there are eight loop animations', () {

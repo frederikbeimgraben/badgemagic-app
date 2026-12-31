@@ -229,13 +229,13 @@ void main() {
       return untilChange();
     }
 
-    expect(await interval(), 833);
+    expect(await interval(), 1000);
     tester
         .element(find.byType(BadgeTextInputField, skipOffstage: false))
         .read<SpeedDialProvider>()
         .setDialValue(8);
     await tester.pump();
-    expect(await interval(), 67);
+    expect(await interval(), 125);
     await close(tester);
   });
 

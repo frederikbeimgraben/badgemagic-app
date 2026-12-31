@@ -273,7 +273,11 @@ class AnimationBadgeProvider extends ChangeNotifier {
   void startTimer() {
     _timer?.cancel();
     _timerDuration = _frameDuration;
+    int lastTick = 0;
     _timer = Timer.periodic(_timerDuration!, (Timer timer) {
+      // A slow phone misses ticks. Leaving out frames keeps the speed.
+      _animationIndex += timer.tick - lastTick - 1;
+      lastTick = timer.tick;
       renderGrid(getNewGrid());
       if (_currentAnimation is CupidAnimation) {
         int frameLimit =
@@ -293,8 +297,8 @@ class AnimationBadgeProvider extends ChangeNotifier {
     if (!isNeeded) {
       _effectTimer?.cancel();
     } else if (!(_effectTimer?.isActive ?? false)) {
-      _effectTimer = Timer.periodic(BadgeEffect.tickDuration, (_) {
-        _effectTick++;
+      _effectTimer = Timer.periodic(BadgeEffect.tickDuration, (timer) {
+        _effectTick = timer.tick;
         _paintFrame();
       });
     }

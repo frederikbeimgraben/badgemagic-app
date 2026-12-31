@@ -56,12 +56,12 @@ const _openFirmwareKey = 'last_badge_open_firmware';
 
 /// The firmware of the badge that last received something, for the preview.
 final ValueNotifier<BadgeFirmware> lastBadgeFirmware =
-    ValueNotifier(BadgeFirmware.manufacturer);
+    ValueNotifier(BadgeFirmware.open);
 
 Future<void> loadLastBadgeFirmware() async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    lastBadgeFirmware.value = prefs.getBool(_openFirmwareKey) ?? false
+    lastBadgeFirmware.value = prefs.getBool(_openFirmwareKey) ?? true
         ? BadgeFirmware.open
         : BadgeFirmware.manufacturer;
   } catch (e) {

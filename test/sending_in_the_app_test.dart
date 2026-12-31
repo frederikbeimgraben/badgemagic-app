@@ -95,7 +95,7 @@ void main() {
   late _FakeBle ble;
 
   setUp(() {
-    lastBadgeFirmware.value = BadgeFirmware.manufacturer;
+    lastBadgeFirmware.value = BadgeFirmware.open;
     ble = _FakeBle();
     UniversalBle.setInstance(ble);
     UniversalBle.queueType = QueueType.none;
@@ -182,16 +182,15 @@ void main() {
   testWidgets('the preview takes on the speed of the badge that was sent to',
       (tester) async {
     await open(tester);
-    expect(lastBadgeFirmware.value, BadgeFirmware.manufacturer);
-    await tapAndWait(tester, find.text('Send to badge'));
-    expect(ble.transfers, hasLength(1));
-    expect(lastBadgeFirmware.value, BadgeFirmware.open);
-    await tapAndWait(tester, find.byTooltip('Disconnect'));
-
     ble.isNextGen = false;
     await tapAndWait(tester, find.text('Send to badge'));
-    expect(ble.transfers, hasLength(2));
+    expect(ble.transfers, hasLength(1));
     expect(lastBadgeFirmware.value, BadgeFirmware.manufacturer);
+
+    ble.isNextGen = true;
+    await tapAndWait(tester, find.text('Send to badge'));
+    expect(ble.transfers, hasLength(2));
+    expect(lastBadgeFirmware.value, BadgeFirmware.open);
     await close(tester);
   });
 

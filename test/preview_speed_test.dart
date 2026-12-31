@@ -16,7 +16,7 @@ List<List<bool>> pages(int count) => [
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  tearDown(() => lastBadgeFirmware.value = BadgeFirmware.manufacturer);
+  tearDown(() => lastBadgeFirmware.value = BadgeFirmware.open);
 
   /// Milliseconds until the preview changes, twice in a row.
   Future<int> interval(
@@ -78,13 +78,13 @@ void main() {
     final provider = AnimationBadgeProvider()
       ..calculateDuration(8)
       ..setAnimationMode(animationMap[10]);
-    expect(await interval(tester, provider), 67);
-    await rememberBadgeFirmware(BadgeFirmware.open);
     expect(await interval(tester, provider), 125);
+    await rememberBadgeFirmware(BadgeFirmware.manufacturer);
+    expect(await interval(tester, provider), 67);
 
-    lastBadgeFirmware.value = BadgeFirmware.manufacturer;
+    lastBadgeFirmware.value = BadgeFirmware.open;
     await loadLastBadgeFirmware();
-    expect(lastBadgeFirmware.value, BadgeFirmware.open);
+    expect(lastBadgeFirmware.value, BadgeFirmware.manufacturer);
     provider.dispose();
   });
 
@@ -96,7 +96,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     provider.stopAnimation();
     final before = provider.getPaintGrid();
-    lastBadgeFirmware.value = BadgeFirmware.open;
+    lastBadgeFirmware.value = BadgeFirmware.manufacturer;
     await tester.pump(const Duration(seconds: 1));
     expect(provider.getPaintGrid(), same(before));
     provider.dispose();
@@ -116,6 +116,21 @@ void main() {
       expect(await interval(tester, provider), 500);
       provider.dispose();
     }
+  });
+
+  test('a phone that is too slow leaves out frames', () async {
+    final frames = <int>[];
+    final provider = AnimationBadgeProvider()
+      ..calculateDuration(8)
+      ..playGif(List.generate(40, (i) => blankFrame()..[0][i] = true));
+    provider.addListener(
+        () => frames.add(provider.getPaintGrid()[0].indexOf(true)));
+    // Three frames of 125 ms are due during this time.
+    final busy = Stopwatch()..start();
+    while (busy.elapsedMilliseconds < 400) {}
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(frames, [2]);
+    provider.dispose();
   });
 
   test('pages of a text take as many steps as on the badge', () {
