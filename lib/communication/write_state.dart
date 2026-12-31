@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:get_it/get_it.dart';
 import 'package:badgemagic/others/app_logger.dart';
+import 'package:badgemagic/others/badge_firmware.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
@@ -129,6 +130,9 @@ class WriteState extends NormalBleState {
 
       if (cancellation.isCancelled) return _handleAbortedState();
 
+      await rememberBadgeFirmware(manager.isOpenFirmware == true
+          ? BadgeFirmware.open
+          : BadgeFirmware.manufacturer);
       _keepConnection = verifiedNextGen;
       return CompletedState(
         isSuccess: true,

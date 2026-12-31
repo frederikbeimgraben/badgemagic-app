@@ -8,6 +8,8 @@ class SnowFlakeAnimation extends BadgeAnimation {
     int newWidth = processGrid[0].length;
 
     bool isTextTooLong = newWidth > badgeWidth;
+    // Falling in, staying and falling out take the badge the same time.
+    int singlePageDuration = badgeHeight * 6;
 
     int totalPages = 1;
     int currentPage = 0;
@@ -18,20 +20,16 @@ class SnowFlakeAnimation extends BadgeAnimation {
       totalPages = (newWidth / badgeWidth).ceil();
       if (totalPages == 0) totalPages = 1;
 
-      int singlePageDuration = badgeHeight * 8;
       currentPage = (animationIndex ~/ singlePageDuration) % totalPages;
       startColOffset = currentPage * badgeWidth;
     } else {
       horizontalOffset = centeredOffset(processGrid, badgeWidth);
     }
 
-    int singlePageDuration = badgeHeight * 8;
-    int localFrame = isTextTooLong
-        ? (animationIndex % singlePageDuration)
-        : (animationIndex % (badgeHeight * 16));
+    int localFrame = animationIndex % singlePageDuration;
 
     bool phase1 = localFrame < badgeHeight * 4;
-    bool phase2 = localFrame >= badgeHeight * 4 && localFrame < badgeHeight * 8;
+    bool phase2 = localFrame >= badgeHeight * 4;
 
     if (phase1) {
       for (int row = badgeHeight - 1; row >= 0; row--) {
@@ -55,7 +53,7 @@ class SnowFlakeAnimation extends BadgeAnimation {
       }
     } else if (phase2) {
       for (int row = badgeHeight - 1; row >= 0; row--) {
-        int fallOutStartFrame = (badgeHeight - 1 - row) * 2;
+        int fallOutStartFrame = badgeHeight - 1 - row;
         int fallOutPosition =
             row + (localFrame - badgeHeight * 4 - fallOutStartFrame);
 

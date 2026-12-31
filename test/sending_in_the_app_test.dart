@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:badgemagic/others/badge_firmware.dart';
 import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
@@ -21,6 +22,7 @@ import 'utils/app_harness.dart';
 /// One Next-Gen badge. Like a real one, it cannot be found while connected.
 class _FakeBle extends UniversalBlePlatform {
   bool isConnected = false;
+  bool isNextGen = true;
 
   /// The bytes of every transfer.
   final List<List<int>> transfers = [];
@@ -71,7 +73,7 @@ class _FakeBle extends UniversalBlePlatform {
           {DiscoverServicesPlatformConfig? platformConfig}) async =>
       [
         BleService(globals.serviceUuid, []),
-        BleService(globals.ngServiceUuid, []),
+        if (isNextGen) BleService(globals.ngServiceUuid, []),
       ];
 
   @override
@@ -173,6 +175,23 @@ void main() {
     await tapAndWait(tester, find.byTooltip('Disconnect'));
     expect(find.byTooltip('Disconnect'), findsNothing);
     expect(ble.isConnected, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('the preview takes on the speed of the badge that was sent to',
+      (tester) async {
+    addTearDown(() => lastBadgeFirmware.value = BadgeFirmware.manufacturer);
+    await open(tester);
+    expect(lastBadgeFirmware.value, BadgeFirmware.manufacturer);
+    await tapAndWait(tester, find.text('Send to badge'));
+    expect(ble.transfers, hasLength(1));
+    expect(lastBadgeFirmware.value, BadgeFirmware.open);
+    await tapAndWait(tester, find.byTooltip('Disconnect'));
+
+    ble.isNextGen = false;
+    await tapAndWait(tester, find.text('Send to badge'));
+    expect(ble.transfers, hasLength(2));
+    expect(lastBadgeFirmware.value, BadgeFirmware.manufacturer);
     await close(tester);
   });
 

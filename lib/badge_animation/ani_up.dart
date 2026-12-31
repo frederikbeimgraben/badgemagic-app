@@ -15,7 +15,7 @@ class UpAnimation extends BadgeAnimation {
     int startColOffset = 0;
     int horizontalOffset = 0;
 
-    int holdDuration = 15;
+    int holdDuration = badgeHeight;
 
     int singlePageDuration = (badgeHeight * 2) + holdDuration;
 

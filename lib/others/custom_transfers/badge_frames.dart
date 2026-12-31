@@ -51,9 +51,8 @@ List<List<List<bool>>>? badgeFrames(BadgeAnimation animation) {
         count: 3 * FireworksAnimation.hardwareFrameCount),
     // Random, so any number of frames will do.
     EqualizerAnimation() => _draw(EqualizerAnimation(), count: 24),
-    // Longer than the badge can play, so it rides faster than in the preview.
-    CycleAnimation() => limitFrames(
-        _draw(CycleAnimation(), count: CycleAnimation.previewFramesPerCycle)),
+    CycleAnimation() =>
+      _draw(CycleAnimation(), count: CycleAnimation.framesPerCycle),
     _ => null,
   };
 }

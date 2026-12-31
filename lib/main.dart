@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:badgemagic/others/badge_firmware.dart';
 import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/others/localization_service.dart';
 
@@ -39,6 +40,8 @@ Future<void> main() async {
       localizationService.updateLocale(saved);
     });
   }
+
+  await loadLastBadgeFirmware();
 
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,

@@ -10,6 +10,6 @@ class InvertLEDEffect extends BadgeEffect {
   }
 
   @override
-  void processEffect(int animationIndex, List<List<bool>> canvas,
-      int badgeHeight, int badgeWidth) {}
+  void processEffect(
+      int tick, List<List<bool>> canvas, int badgeHeight, int badgeWidth) {}
 }

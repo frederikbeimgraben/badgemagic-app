@@ -24,17 +24,6 @@ const String effFlash = 'assets/effects/ic_effect_flash.gif';
 const String effInvert = 'assets/effects/ic_effect_invert.gif';
 const String effMarque = 'assets/effects/ic_effect_marquee.gif';
 
-const Duration aniBaseSpeed = Duration(microseconds: 400000);
-const Duration aniMarqueSpeed = Duration(microseconds: 100000);
-const Duration aniFlashSpeed = Duration(microseconds: 500000);
-
-int aniSpeedStrategy(int speedLevel) {
-  int minSpeed = 100000; // 100ms per frame (badge max speed)
-  int speedInMicroseconds = aniBaseSpeed.inMicroseconds -
-      (speedLevel * (aniBaseSpeed.inMicroseconds - minSpeed) ~/ 8);
-  return speedInMicroseconds;
-}
-
 Future<void> openUrl(String url) async {
   final Uri uri = Uri.parse(url);
   if (!await canLaunchUrl(uri)) {

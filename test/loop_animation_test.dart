@@ -9,6 +9,7 @@ import 'package:badgemagic/badge_effect/invert_led_effect.dart';
 import 'package:badgemagic/communication/datagenerator.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/models/speed.dart';
+import 'package:badgemagic/others/badge_firmware.dart';
 import 'package:badgemagic/others/custom_transfers/badge_frames.dart';
 import 'package:badgemagic/others/custom_transfers/common.dart';
 import 'package:badgemagic/others/custom_transfers/frame_transfer.dart';
@@ -50,6 +51,10 @@ List<List<bool>> preview(BadgeAnimation animation, int index) {
 }
 
 void main() {
+  // Its times are easier to read.
+  setUp(() => lastBadgeFirmware.value = BadgeFirmware.open);
+  tearDown(() => lastBadgeFirmware.value = BadgeFirmware.manufacturer);
+
   final animations = animationMap.values.whereType<LoopAnimation>().toList();
 
   test('there are eight loop animations', () {
@@ -140,8 +145,7 @@ void main() {
     });
 
     test('repeat like the preview', () {
-      // Cycle (21) has fewer frames than its preview.
-      for (int i = 9; i <= 20; i++) {
+      for (int i = 9; i <= 21; i++) {
         final animation = animationMap[i]!;
         // Their previews have details that repeat later, or never.
         if (animation is PacmanClassicAnimation ||
@@ -329,10 +333,5 @@ void main() {
       22,
       23
     ]);
-  });
-
-  test('the preview runs at the speed of the badge', () {
-    expect(LoopAnimation.frameDuration(1), const Duration(seconds: 1));
-    expect(LoopAnimation.frameDuration(8), const Duration(milliseconds: 125));
   });
 }

@@ -83,11 +83,12 @@ class ScenesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     // The provider also reports every frame, which changes nothing here.
-    final (:playsGif, :playing, :isActive) = context.select(
+    final (:playsGif, :playing, :isActive, :frameDuration) = context.select(
       (AnimationBadgeProvider animations) => (
         playsGif: animations.isGifActive,
         playing: animations.getAnimationIndex(),
         isActive: animations.isSceneActive,
+        frameDuration: animations.sceneFrameDuration,
       ),
     );
 
@@ -98,7 +99,8 @@ class ScenesTab extends StatelessWidget {
           label: localizedGifLabel(l10n, gif['path']!),
           isSelected: playsGif && selectedGifPath == gif['path'],
           onTap: () => onGifSelected(gif['path']!),
-          preview: _AnimatingGifLedPreview(assetPath: gif['path']!),
+          preview: _AnimatingGifLedPreview(
+              assetPath: gif['path']!, frameDuration: frameDuration),
         ),
       for (final (index, label) in [
         (9, l10n.pacman),
@@ -120,7 +122,8 @@ class ScenesTab extends StatelessWidget {
           label: label,
           isSelected: playing == index,
           onTap: () => onSceneSelected(index),
-          preview: _AnimatingLedPreview(animation: animationMap[index]!),
+          preview: _AnimatingLedPreview(
+              animation: animationMap[index]!, frameDuration: frameDuration),
         ),
     ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
 
@@ -275,8 +278,10 @@ class _TileFooter extends StatelessWidget {
 
 class _AnimatingLedPreview extends StatefulWidget {
   final BadgeAnimation animation;
+  final Duration frameDuration;
 
-  const _AnimatingLedPreview({required this.animation});
+  const _AnimatingLedPreview(
+      {required this.animation, required this.frameDuration});
 
   @override
   State<_AnimatingLedPreview> createState() => _AnimatingLedPreviewState();
@@ -303,11 +308,26 @@ class _AnimatingLedPreviewState extends State<_AnimatingLedPreview> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 150), (_) {
-      final canvas = _blank();
-      _animation.processAnimation(_rows, _cols, _index++, _blank(), canvas);
-      setState(() => _grid = canvas);
-    });
+    _showNextFrame();
+    _startTimer();
+  }
+
+  void _showNextFrame() {
+    final canvas = _blank();
+    _animation.processAnimation(_rows, _cols, _index++, _blank(), canvas);
+    _grid = canvas;
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer =
+        Timer.periodic(widget.frameDuration, (_) => setState(_showNextFrame));
+  }
+
+  @override
+  void didUpdateWidget(_AnimatingLedPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.frameDuration != oldWidget.frameDuration) _startTimer();
   }
 
   @override
@@ -324,8 +344,10 @@ class _AnimatingLedPreviewState extends State<_AnimatingLedPreview> {
 
 class _AnimatingGifLedPreview extends StatefulWidget {
   final String assetPath;
+  final Duration frameDuration;
 
-  const _AnimatingGifLedPreview({required this.assetPath});
+  const _AnimatingGifLedPreview(
+      {required this.assetPath, required this.frameDuration});
 
   @override
   State<_AnimatingGifLedPreview> createState() =>
@@ -351,10 +373,23 @@ class _AnimatingGifLedPreviewState extends State<_AnimatingGifLedPreview> {
           _imageUtils.decodeGifFramesToBool(bytes.buffer.asUint8List());
       if (!mounted || frames.isEmpty) return;
       setState(() => _frames = frames);
-      _timer = Timer.periodic(const Duration(milliseconds: 150), (_) {
-        if (mounted) setState(() => _index = (_index + 1) % _frames.length);
-      });
+      _startTimer();
     } catch (_) {}
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(widget.frameDuration,
+        (_) => setState(() => _index = (_index + 1) % _frames.length));
+  }
+
+  @override
+  void didUpdateWidget(_AnimatingGifLedPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The frames may still be loading.
+    if (widget.frameDuration != oldWidget.frameDuration && _frames.isNotEmpty) {
+      _startTimer();
+    }
   }
 
   @override
