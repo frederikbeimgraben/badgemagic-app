@@ -1,25 +1,59 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:badgemagic/others/clipart_image_processor.dart';
 import 'package:badgemagic/badge_animation/ani_left.dart';
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
 
 enum DrawShape { freehand, square, rectangle, circle, triangle }
 
 class DrawBadgeProvider extends ChangeNotifier {
-  final int rows = 11;
-  final int cols = 44;
+  /// The height of the badge in LEDs.
+  static const int badgeRows = 11;
 
-  List<List<bool>> _drawViewGrid =
-      List.generate(11, (_) => List.generate(44, (_) => false));
-  final List<List<bool?>> _previewGrid =
-      List.generate(11, (_) => List.generate(44, (_) => null));
+  /// The width of the badge in LEDs.
+  static const int badgeCols = 44;
+
+  final int rows = badgeRows;
+  final int cols;
+
+  late List<List<bool>> _drawViewGrid =
+      List.generate(rows, (_) => List.generate(cols, (_) => false));
+  late final List<List<bool?>> _previewGrid =
+      List.generate(rows, (_) => List.generate(cols, (_) => null));
   final List<List<List<bool>>> _undoStack = [];
   final List<List<List<bool>>> _redoStack = [];
 
   bool isDrawing = true;
   DrawShape _selectedShape = DrawShape.freehand;
   BadgeAnimation currentAnimation = LeftAnimation();
+
+  /// An empty square grid, as wide as the badge is high.
+  DrawBadgeProvider({this.cols = badgeRows});
+
+  /// A grid that shows [drawing], or an empty square grid if there is none.
+  ///
+  /// The grid is square unless the drawing is too wide for that. Such a
+  /// drawing gets at least the full badge width, so that nothing is cut off.
+  factory DrawBadgeProvider.forDrawing(List<List<int>>? drawing) {
+    if (drawing == null || drawing.isEmpty) return DrawBadgeProvider();
+    var pixels = drawing;
+    if (pixels.first.length > badgeRows) {
+      // Older drawings were saved with the empty columns around them.
+      pixels = ClipartImageProcessor.trimEmptyPadding(pixels);
+      if (pixels.isEmpty) return DrawBadgeProvider();
+    }
+    final int width = pixels.first.length;
+    final provider = DrawBadgeProvider(
+        cols: width > badgeRows ? math.max(badgeCols, width) : badgeRows);
+    provider._fillGrid([
+      for (final row in pixels) [for (final pixel in row) pixel == 1],
+    ]);
+    return provider;
+  }
+
+  /// Whether the grid is as wide as it is high.
+  bool get isSquare => cols == rows;
 
   List<List<bool>> getDrawViewGrid() {
     return List.generate(
@@ -92,21 +126,29 @@ class DrawBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Shows [badgeData]. An imported emoji can have fewer rows than the badge,
-  /// and is centered like on the badge.
+  /// Shows [badgeData] in the center of the grid.
   void updateDrawViewGrid(List<List<bool>> badgeData) {
     _pushToUndoStack();
-    final int top = math.max(0, (rows - badgeData.length) ~/ 2);
+    _fillGrid(badgeData);
+    notifyListeners();
+  }
+
+  /// An imported emoji can have fewer rows or columns than the grid.
+  void _fillGrid(List<List<bool>> data) {
+    final int width = data.isEmpty ? 0 : data.first.length;
+    final int top = math.max(0, (rows - data.length) ~/ 2);
+    final int left = math.max(0, (cols - width) ~/ 2);
     for (int i = 0; i < rows; i++) {
       for (int j = 0; j < cols; j++) {
         final int row = i - top;
+        final int col = j - left;
         _drawViewGrid[i][j] = row >= 0 &&
-            row < badgeData.length &&
-            j < badgeData[row].length &&
-            badgeData[row][j];
+            row < data.length &&
+            col >= 0 &&
+            col < data[row].length &&
+            data[row][col];
       }
     }
-    notifyListeners();
   }
 
   GridPosition getGridPosition(Offset position, double cellSize) {

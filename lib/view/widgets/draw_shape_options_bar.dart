@@ -23,10 +23,12 @@ class DrawShapeOptionsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final bool isNarrow = MediaQuery.sizeOf(context).width < 600;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 40.w, vertical: 4.h),
+      padding:
+          EdgeInsets.symmetric(horizontal: isNarrow ? 8 : 40.w, vertical: 4.h),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        spacing: isNarrow ? 6 : 16,
         children: [
           Expanded(
             child: Semantics(
@@ -34,7 +36,6 @@ class DrawShapeOptionsBar extends StatelessWidget {
               child: _shapeCard(DrawShape.freehand, Icons.gesture, l10n.free),
             ),
           ),
-          const SizedBox(width: 16),
           Expanded(
             child: Semantics(
               label: l10n.square,
@@ -42,7 +43,6 @@ class DrawShapeOptionsBar extends StatelessWidget {
                   _shapeCard(DrawShape.square, Icons.crop_square, l10n.square),
             ),
           ),
-          const SizedBox(width: 16),
           Expanded(
             child: Semantics(
               label: l10n.rectangle,
@@ -50,7 +50,6 @@ class DrawShapeOptionsBar extends StatelessWidget {
                   l10n.rectangle),
             ),
           ),
-          const SizedBox(width: 16),
           Expanded(
             child: Semantics(
               label: l10n.circle,
@@ -58,7 +57,6 @@ class DrawShapeOptionsBar extends StatelessWidget {
                   DrawShape.circle, Icons.circle_outlined, l10n.circle),
             ),
           ),
-          const SizedBox(width: 16),
           Expanded(
             child: Semantics(
               label: l10n.triangle,
@@ -83,7 +81,7 @@ class DrawShapeOptionsBar extends StatelessWidget {
         side: BorderSide(color: isSelected ? colorPrimary : colorBorder),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.medium)),
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
         minimumSize: const Size(55, 40),
       ),
       child: Column(

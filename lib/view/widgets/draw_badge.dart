@@ -1,35 +1,20 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:badgemagic/providers/draw_badge_provider.dart';
-import 'package:badgemagic/view/widgets/badge_paint.dart';
-import 'package:badgemagic/utils/badge_utils.dart';
+import 'package:badgemagic/view/widgets/draw_grid_paint.dart';
 
+/// The grid that the user draws on with a finger or the mouse.
 class BMBadge extends StatefulWidget {
-  final void Function(DrawBadgeProvider provider)? providerInit;
-  final List<List<bool>>? badgeGrid;
+  final DrawBadgeProvider provider;
 
-  const BMBadge({super.key, this.providerInit, this.badgeGrid});
+  const BMBadge({super.key, required this.provider});
 
   @override
   State<BMBadge> createState() => _BMBadgeState();
 }
 
 class _BMBadgeState extends State<BMBadge> {
-  final drawProvider = DrawBadgeProvider();
-  final badgeUtils = BadgeUtils();
+  DrawBadgeProvider get drawProvider => widget.provider;
   Offset? dragStart;
-
-  static const int gridWidth = 44;
-  static const int gridHeight = 11;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.providerInit != null) widget.providerInit!(drawProvider);
-    if (widget.badgeGrid != null) {
-      drawProvider.updateDrawViewGrid(widget.badgeGrid!);
-    }
-  }
 
   Size _getBadgeRenderSize() {
     final renderBox = context.findRenderObject() as RenderBox?;
@@ -47,31 +32,9 @@ class _BMBadgeState extends State<BMBadge> {
     final size = _getBadgeRenderSize();
     if (size == Size.zero) return (x: 0, y: 0);
 
-    MapEntry<double, double> badgeOffsetBackground =
-        badgeUtils.getBadgeOffsetBackground(size);
-    double offsetHeightBadgeBackground = badgeOffsetBackground.key;
-    double offsetWidthBadgeBackground = badgeOffsetBackground.value;
-
-    MapEntry<double, double> badgeSize = badgeUtils.getBadgeSize(
-        offsetHeightBadgeBackground, offsetWidthBadgeBackground, size);
-    double badgeHeight = badgeSize.key;
-    double badgeWidth = badgeSize.value;
-
-    var cellSize = badgeWidth / gridWidth;
-
-    MapEntry<double, double> cellStartCoordinate =
-        badgeUtils.getCellStartCoordinate(offsetWidthBadgeBackground,
-            offsetHeightBadgeBackground, badgeWidth, badgeHeight);
-    double cellStartX = cellStartCoordinate.key;
-    double cellStartY = cellStartCoordinate.value;
-
-    double relativeX = localPosition.dx - cellStartX;
-    double relativeY = localPosition.dy - cellStartY;
-
-    int col = (relativeX / (cellSize * 0.93)).floor().clamp(0, gridWidth - 1);
-    int row = (relativeY / cellSize).floor().clamp(0, gridHeight - 1);
-
-    return (x: row, y: col);
+    final cell = DrawGridLayout(size, drawProvider.rows, drawProvider.cols)
+        .cellAt(localPosition);
+    return (x: cell.row, y: cell.col);
   }
 
   void _handlePanStart(DragStartDetails details) {
@@ -193,23 +156,16 @@ class _BMBadgeState extends State<BMBadge> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-
-    return ChangeNotifierProvider.value(
-      value: drawProvider,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanStart: _handlePanStart,
-        onPanUpdate: _handlePanUpdate,
-        onPanEnd: _handlePanEnd,
-        child: AspectRatio(
-          aspectRatio: 4.0,
-          child: Consumer<DrawBadgeProvider>(
-            builder: (_, value, __) => CustomPaint(
-              painter: BadgePaint(grid: value.getDrawViewGrid()),
-              size: Size(width, width / 4.0),
-            ),
-          ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanStart: _handlePanStart,
+      onPanUpdate: _handlePanUpdate,
+      onPanEnd: _handlePanEnd,
+      child: ListenableBuilder(
+        listenable: drawProvider,
+        builder: (_, __) => CustomPaint(
+          painter: DrawGridPaint(grid: drawProvider.getDrawViewGrid()),
+          size: Size.infinite,
         ),
       ),
     );
