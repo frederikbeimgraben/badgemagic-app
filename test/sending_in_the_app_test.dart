@@ -95,6 +95,7 @@ void main() {
   late _FakeBle ble;
 
   setUp(() {
+    lastBadgeFirmware.value = BadgeFirmware.manufacturer;
     ble = _FakeBle();
     UniversalBle.setInstance(ble);
     UniversalBle.queueType = QueueType.none;
@@ -180,7 +181,6 @@ void main() {
 
   testWidgets('the preview takes on the speed of the badge that was sent to',
       (tester) async {
-    addTearDown(() => lastBadgeFirmware.value = BadgeFirmware.manufacturer);
     await open(tester);
     expect(lastBadgeFirmware.value, BadgeFirmware.manufacturer);
     await tapAndWait(tester, find.text('Send to badge'));
