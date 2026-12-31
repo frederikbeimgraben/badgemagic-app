@@ -59,10 +59,15 @@ final ValueNotifier<BadgeFirmware> lastBadgeFirmware =
     ValueNotifier(BadgeFirmware.manufacturer);
 
 Future<void> loadLastBadgeFirmware() async {
-  final prefs = await SharedPreferences.getInstance();
-  lastBadgeFirmware.value = prefs.getBool(_openFirmwareKey) ?? false
-      ? BadgeFirmware.open
-      : BadgeFirmware.manufacturer;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    lastBadgeFirmware.value = prefs.getBool(_openFirmwareKey) ?? false
+        ? BadgeFirmware.open
+        : BadgeFirmware.manufacturer;
+  } catch (e) {
+    // The app has to start without it too.
+    logger.w('Could not load the firmware of the last badge: $e');
+  }
 }
 
 Future<void> rememberBadgeFirmware(BadgeFirmware firmware) async {
