@@ -7,6 +7,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
 
 class DrawShapeOptionsBar extends StatelessWidget {
+  /// Whether to use the little width of a phone held upright.
+  final bool isNarrow;
   final DrawShape selectedShape;
   final ValueChanged<DrawShape> onSelect;
   final double iconSize;
@@ -14,6 +16,7 @@ class DrawShapeOptionsBar extends StatelessWidget {
 
   const DrawShapeOptionsBar({
     super.key,
+    required this.isNarrow,
     required this.selectedShape,
     required this.onSelect,
     required this.iconSize,
@@ -23,7 +26,6 @@ class DrawShapeOptionsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    final bool isNarrow = MediaQuery.sizeOf(context).width < 600;
     return Container(
       padding:
           EdgeInsets.symmetric(horizontal: isNarrow ? 8 : 40.w, vertical: 4.h),

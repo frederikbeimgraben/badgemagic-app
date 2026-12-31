@@ -161,6 +161,19 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('keeps the tools of a wide drawing in one row on small phones',
+        (tester) async {
+      await pumpScreen(tester,
+          DrawBadge(badgeGrid: List.generate(11, (_) => List.filled(30, 1))),
+          size: const Size(568, 320));
+      await tester.tap(tool('Shapes'));
+      await tester.pump();
+      expect(
+          tester.getCenter(tool('Redo')).dy, tester.getCenter(tool('Draw')).dy);
+      expect(tester.getSize(find.byType(BMBadge)).width, greaterThan(400));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('fits phones and wide windows with all shapes shown',
         (tester) async {
       for (final size in const [

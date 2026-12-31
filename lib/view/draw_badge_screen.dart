@@ -145,7 +145,7 @@ class _DrawBadgeState extends State<DrawBadge> {
           double width = constraints.maxWidth;
 
           // A phone held upright has no room for all tools in one row.
-          final bool isNarrow = width < 600;
+          final bool isNarrow = width < 600 && constraints.maxHeight > width;
           double buttonTextSize =
               isNarrow ? 12 : (width * 0.012).clamp(9.0, 14.0);
           double iconSize = isNarrow ? 24 : (width * 0.025).clamp(18.0, 26.0);
@@ -183,6 +183,7 @@ class _DrawBadgeState extends State<DrawBadge> {
               const SizedBox(height: 12),
               if (_showShapeOptions)
                 DrawShapeOptionsBar(
+                  isNarrow: isNarrow,
                   selectedShape: drawToggle.selectedShape,
                   onSelect: (shape) => setState(() {
                     drawToggle.setShape(shape);
